@@ -1,8 +1,13 @@
 """Import the supplied Ultima IV disks into qkumba's ProDOS layout."""
 
 from pathlib import Path
+from typing import BinaryIO
 
 from disks import dos_catalog, read_disk
+
+BLOCK_SIZE = 512
+TRACK_EOF = 0xFFFF
+ALLOCATION_MARKER = b"\xA5"
 
 SIDES = {
     "A": ("Program", "BOOT"),
@@ -22,7 +27,8 @@ PORT_FILES = {
 }
 
 
-def import_ultima4(source: Path, target: Path) -> None:
+def import_ultima4(source: Path, target: Path, sector_reader: bytes) -> dict[str, bytes]:
+    tracks = {}
     for side, (label, folder) in SIDES.items():
         image = read_disk(source / f"Ultima IV (4am crack) side {side} - {label}.dsk")
         destination = target / folder
@@ -40,6 +46,89 @@ def import_ultima4(source: Path, target: Path) -> None:
             path.write_bytes(data[4:4 + length])
         if side != "A":
             track_file = entries.pop("TRACK0")
-            track_file.write_bytes(image[:track_file.stat().st_size])
+            # The port seeks with a 16-bit EOF. Its last sector has one
+            # implicit zero byte, which the sector hook supplies.
+            if track_file.stat().st_size != TRACK_EOF or image[TRACK_EOF] != 0:
+                raise ValueError(f"Unexpected Ultima IV TRACK0 size or tail: {folder}")
+            tracks[folder] = image[:TRACK_EOF]
+            track_file.write_bytes(stage_track(tracks[folder]))
         if entries:
             raise ValueError(f"Unexpected Ultima IV port files in {folder}: {sorted(entries)}")
+    patch_sector_reader(target / "BOOT" / "S.UBS#060800", sector_reader)
+    return tracks
+
+
+def patch_sector_reader(path: Path, patch: bytes) -> None:
+    data = bytearray(path.read_bytes())
+    offset = 0x0A7F - 0x0800
+    expected = bytes.fromhex(
+        "A9 00 8D EB B7 8D F0 B7 A5 E0 8D EC B7 A5 E1 "
+        "8D ED B7 A5 E3 8D F1 B7 A5 E2 8D F4 B7 A9 AD 85 4E "
+        "8D 5D BD A9 9B AD 2C BF A9 E8 A0 B7 20 B5 B7 A9 00 85 48 B0 CB 60"
+    )
+    if len(patch) != len(expected) or data[offset:offset + len(expected)] != expected:
+        raise ValueError(f"Unexpected Ultima IV sector reader: {path}")
+    data[offset:offset + len(expected)] = patch
+    path.write_bytes(data)
+
+
+def staged_block(block: bytes) -> bytes:
+    # The port's raw reader skips sparse blocks and leaves old bytes in the
+    # sector buffer. Make Cadius allocate zero-filled blocks as well.
+    return block if any(block) else ALLOCATION_MARKER + block[1:]
+
+
+def stage_track(payload: bytes) -> bytes:
+    return b"".join(staged_block(payload[i:i + BLOCK_SIZE])
+                    for i in range(0, len(payload), BLOCK_SIZE))
+
+
+def find_entry(image: BinaryIO, directory: int, name: str) -> bytes:
+    name_bytes = name.encode("ascii")
+    visited = set()
+    while directory and directory not in visited:
+        visited.add(directory)
+        image.seek(directory * BLOCK_SIZE)
+        block = image.read(BLOCK_SIZE)
+        if len(block) != BLOCK_SIZE:
+            break
+        for offset in range(4, BLOCK_SIZE - 39 + 1, 39):
+            entry = block[offset:offset + 39]
+            if entry[0] >> 4 in (1, 2, 3, 0xD) and entry[1:1 + (entry[0] & 0xF)] == name_bytes:
+                return entry
+        directory = int.from_bytes(block[2:4], "little")
+    raise ValueError(f"Missing Ultima IV ProDOS entry: {name}")
+
+
+def finish_tracks(path: Path, tracks: dict[str, bytes]) -> None:
+    """Restore zero-filled sectors after Cadius assigns their physical blocks."""
+    with path.open("r+b") as image:
+        root = find_entry(image, 2, "ULTIMA.IV")
+        if root[0] >> 4 != 0xD:
+            raise ValueError("Expected the Ultima IV ProDOS directory")
+        game_dir = int.from_bytes(root[17:19], "little")
+        for folder, source in tracks.items():
+            side = find_entry(image, game_dir, folder)
+            if side[0] >> 4 != 0xD:
+                raise ValueError(f"Expected the Ultima IV ProDOS directory: {folder}")
+            entry = find_entry(image, int.from_bytes(side[17:19], "little"), "TRACK0")
+            eof = int.from_bytes(entry[21:24], "little")
+            if entry[0] >> 4 != 2 or eof != len(source):
+                raise ValueError(f"Expected a ProDOS sapling for {folder}/TRACK0")
+            index_block = int.from_bytes(entry[17:19], "little")
+            image.seek(index_block * BLOCK_SIZE)
+            index = image.read(BLOCK_SIZE)
+            used_blocks = {0, index_block}
+            for logical, offset in enumerate(range(0, eof, BLOCK_SIZE)):
+                block = index[logical] + (index[logical + 256] << 8)
+                if block in used_blocks:
+                    raise ValueError(f"Missing or repeated block in {folder}/TRACK0: {logical}")
+                used_blocks.add(block)
+                original = source[offset:offset + BLOCK_SIZE]
+                staged = staged_block(original)
+                image.seek(block * BLOCK_SIZE)
+                if image.read(len(staged)) != staged:
+                    raise ValueError(f"Unexpected block data in {folder}/TRACK0: {logical}")
+                if staged != original:
+                    image.seek(block * BLOCK_SIZE)
+                    image.write(original)

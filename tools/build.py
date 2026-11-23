@@ -16,7 +16,7 @@ from ultima1_1981 import import_ultima1_1981
 from ultima2 import import_ultima2
 from ultima2_dos import import_ultima2_dos, EDITIONS
 from ultima3 import import_ultima3_player, label_ultimore, SCENARIOS
-from ultima4 import import_ultima4
+from ultima4 import finish_tracks, import_ultima4
 from ultima5 import import_ultima5
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,7 +141,12 @@ def build(args, work):
                 run("ADDFOLDER", image, volume + name + "/", scenario, "--quiet")
             import_ultima3_player(source / "Ultima III/Ultima III side B.woz", game)
         if folder == "Ultima.IV":
-            import_ultima4(ROOT / "originals/Ultima 4/Ultima IV", game)
+            sector_reader = work / "u4sector.bin"
+            execute("ca65", "-o", work / "u4sector.o", "src/u4_sector.s")
+            execute("ld65", "-t", "none", "--start-addr", "0x0A7F",
+                    "-o", sector_reader, work / "u4sector.o")
+            ultima4_tracks = import_ultima4(ROOT / "originals/Ultima 4/Ultima IV",
+                                           game, sector_reader.read_bytes())
         if folder == "Ultima.V":
             game = work / "UltimaV.April"
             import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", game,
@@ -150,6 +155,8 @@ def build(args, work):
             raise ValueError(f"Missing {loader} in {folder}")
         run("CREATEFOLDER", image, volume + folder, "--quiet")
         run("ADDFOLDER", image, volume + folder + "/", game, "--quiet")
+        if folder == "Ultima.IV":
+            finish_tracks(image, ultima4_tracks)
 
     print(run("CHECKVOLUME", image))
     image.replace(args.output)
