@@ -6,14 +6,17 @@ The launcher also supports the Apple IIgs.
 
 ## Start the archive
 
-Boot `build/Ultim8-Ultimas-Expanded.hdv` as a hard disk. If a Super Hi-Res title
-appears, press any key to continue. Use the number keys to select a game or
-edition. Press Esc to leave an edition menu, X for Extras, or C for Credits.
+Boot `build/Ultim8-Ultimas-HiRes.hdv` as a hard disk. If a Super Hi-Res title
+appears, press any key to continue to the High Resolution (HGR) launcher.
+Use the arrow keys to move and Return to select. The numbered shortcuts
+open games or editions directly. Press X for Extras, C for Credits, or
+Esc to return from an edition menu.
 To return from a game, reboot from the HDV. Keep the ProDOS volume name
 `U8` because Ultima II Trilogy uses it to select its data directories.
 
 The launcher checks for an Apple IIgs, VidHD, or Appletini before it enables
-Super Hi-Res. Other systems start at the 40-column menu.
+Super Hi-Res. The menus, credits, and save editors use full-screen HGR and
+the hand-drawn bitmap font from Appletini Demos.
 
 ## Editions
 
@@ -66,7 +69,7 @@ SHA-256 hashes before it extracts files.
 - `ultima_1.dsk` and `ultima_2.dsk` from the DOS 3.3 preservation conversion of the 1981 Ultima I disks. These supply the program and player files for the ProDOS port. [Apple II Asimov archive](https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/games/rpg/ultima/ultima_I/)
 
 ```powershell
-python tools/build.py --output build/Ultim8-Ultimas-Expanded.hdv
+python tools/build.py --output build/Ultim8-Ultimas-HiRes.hdv
 ```
 
 Use `--output` to build another copy. The builder requires `--replace`

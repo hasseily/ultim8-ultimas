@@ -10,6 +10,7 @@ import tempfile
 from zipfile import ZipFile
 
 from akalabeth import import_akalabeth
+from menu_art import write_menu_art
 from title import encode_shr, title_screen
 from ultima1_1981 import import_ultima1_1981
 from ultima2 import import_ultima2
@@ -84,7 +85,9 @@ def build(args, work):
     basic_system = cadius_extract(args.cadius, args.system,
                                   "/PRODOS.2.4.3/BASIC.SYSTEM", work)
     launcher = system / "ULTIM8.SYSTEM#FF2000"
-    execute("ca65", "-I", "src", "-o", work / "launcher.o", "src/launcher.s")
+    write_menu_art(work)
+    execute("ca65", "-I", "src", "--bin-include-dir", work,
+            "-o", work / "launcher.o", "src/launcher.s")
     execute("ld65", "-C", "src/launcher.cfg", "-o", launcher, work / "launcher.o")
     title_file = system / "TITLE.SHR#060000"
     title_file.write_bytes(encode_shr(title_screen()))

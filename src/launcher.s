@@ -3,7 +3,6 @@
 
 MLI      = $BF00
 HOME     = $FC58
-COUT     = $FDED
 SETVID   = $FE93
 KBD      = $C000
 KBDSTRB  = $C010
@@ -11,6 +10,7 @@ PATH     = $0280
 IOBUF    = $1800
 SHRPAGE  = $1C00
 PTR      = $06
+GAME_STAGE = $6000
 
 .import __CHAIN_LOAD__, __CHAIN_RUN__, __CHAIN_SIZE__
 
@@ -20,14 +20,16 @@ start:
     ldx #$FF
     txs
     bit $C082               ; Read the monitor ROM.
-    jsr text_mode
+    jsr setup_video
+    jsr hgr_clear
+    jsr show_hgr
     jsr splash
 main:
     lda #<main_menu
     ldx #>main_menu
-    jsr screen
-@key:
-    jsr key
+    ldy main_selection
+    jsr choose_menu
+    stx main_selection
     cmp #'1'
     beq ultima1
     cmp #'2'
@@ -44,7 +46,7 @@ main:
     jeq extras
     cmp #'C'
     jeq credits
-    bra @key
+    bra main
 
 akalabeth:
     lda #<path0
@@ -57,13 +59,10 @@ ultima4:
 ultima5:
     lda #<menu5
     ldx #>menu5
-    jsr screen
-@key:
-    jsr key
+    ldy #0
+    jsr choose_menu
     cmp #$1B
     beq main
-    cmp #'1'
-    bne @key
     lda #<path5
     ldx #>path5
     jmp launch
@@ -71,15 +70,12 @@ ultima5:
 ultima1:
     lda #<menu1
     ldx #>menu1
-    jsr screen
-@key:
-    jsr key
+    ldy #0
+    jsr choose_menu
     cmp #$1B
     beq main
     cmp #'1'
     beq @original
-    cmp #'2'
-    bne @key
     lda #<path1
     ldx #>path1
     jmp launch
@@ -91,17 +87,14 @@ ultima1:
 ultima2:
     lda #<menu2
     ldx #>menu2
-    jsr screen
-@key:
-    jsr key
+    ldy #0
+    jsr choose_menu
     cmp #$1B
     jeq main
     cmp #'1'
     beq @rev3
     cmp #'2'
     beq @play
-    cmp #'3'
-    bne @key
     lda #<path2_dhgr
     ldx #>path2_dhgr
     jmp launch
@@ -124,15 +117,14 @@ main_from_ultima3:
 choose_ultima3:
     lda #<menu3
     ldx #>menu3
-    jsr screen
-@key:
-    jsr key
+    ldy #0
+    jsr choose_menu
     cmp #$1B
     beq @back
     cmp #'1'
-    bcc @key
+    bcc @back
     cmp #'6'
-    bcs @key
+    bcs @back
     sec
     sbc #'1'
     asl
@@ -148,17 +140,12 @@ choose_ultima3:
 extras:
     lda #<extras_menu
     ldx #>extras_menu
-    jsr screen
-@key:
-    jsr key
-    cmp #$1B
-    beq @back
+    ldy #0
+    jsr choose_menu
     cmp #'2'
     jeq edit_ultima2
     cmp #'3'
     jeq edit_ultima3_select
-    bra @key
-@back:
     jmp main
 credits:
     lda #<credits_text
@@ -168,12 +155,7 @@ credits:
     jmp main
 
 text_mode:
-    sta $C000               ; 80STORE off, main memory, 40 columns.
-    sta $C002
-    sta $C004
-    sta $C008
-    sta $C00C
-    sta $C00E
+    jsr setup_video
     bit $C051
     bit $C054
     jsr SETVID
@@ -186,30 +168,6 @@ text_mode:
     lda #$FF
     sta $32
     jmp HOME
-
-screen:
-    pha
-    phx
-    jsr HOME
-    plx
-    pla
-print:
-    sta PTR
-    stx PTR+1
-    ldy #0
-@next:
-    lda (PTR),y
-    beq @done
-    ora #$80
-    phy
-    jsr COUT
-    ply
-    iny
-    bne @next
-    inc PTR+1
-    bra @next
-@done:
-    rts
 
 key:
     lda KBD
@@ -267,49 +225,12 @@ launch:
     iny
     bra @tail
 @enter:
-    jsr HOME
     jmp chain
 
 .include "shr.inc"
 .include "editor.inc"
-
-main_menu:
-    .byte 13, "            ULTIM8 ULTIMAS", 13, "        THE APPLE II COLLECTION", 13, 13
-    .byte "  0  Akalabeth", 13
-    .byte "  1  Ultima I", 13
-    .byte "  2  Ultima II", 13
-    .byte "  3  Ultima III: Exodus", 13
-    .byte "  4  Ultima IV: Quest of the Avatar", 13
-    .byte "  5  Ultima V: Warriors of Destiny", 13
-    .byte 13, "  X  Extras", 13, "  C  Credits", 0
-menu1:
-    .byte 13, "  ULTIMA I", 13, 13, "  1  Original (1981)", 13
-    .byte "  2  The Beginning (1986)", 13, 13, "  Esc  Back", 0
-menu2:
-    .byte 13, "  ULTIMA II", 13, 13, "  1  Revision 3 (1982)", 13
-    .byte "  2  Trilogy (1989)", 13
-    .byte "  3  Beastie DHGR", 13, 13, "  Esc  Back", 0
-menu3:
-    .byte 13, "  ULTIMA III", 13, 13, "  1  Exodus", 13
-    .byte "  2  Ultimore: Egypt", 13
-    .byte "  3  Ultimore: Pirate World", 13
-    .byte "  4  Ultimore: Slavelords", 13
-    .byte "  5  Ultimore: Spaceship Crash", 13
-    .byte 13, "  Esc  Back", 0
-menu5:
-    .byte 13, "  ULTIMA V", 13, 13, "  1  Warriors of Destiny (12-Apr-1988)", 13
-    .byte 13, "  Esc  Back", 0
-extras_menu:
-    .byte 13, "  EXTRAS", 13, 13, "  2  Ultima II Trilogy character editor", 13
-    .byte "  3  Ultima III party editor", 13, 13, "  Esc  Back", 0
-credits_text:
-    .byte 13, "  CREDITS", 13, 13
-    .byte "  Richard Garriott and Origin Systems", 13, "    Ultima games", 13
-    .byte "  4AM", 13, "    Disk preservation and Total Replay", 13
-    .byte "  qkumba", 13, "    ProDOS ports and Appletini probe", 13
-    .byte "  Alex Lee", 13, "    8-bit Games collection", 13
-    .byte "  Beastie", 13, "    Ultima II DHGR edition", 13, 13
-    .byte "  Press any key to return.", 0
+.include "hgr.inc"
+.include "menu.inc"
 
 .macro pathname label, value
 label:
@@ -342,7 +263,7 @@ chain:
     beq @prefix
     dey
     bne @slash
-    bra chain_failed
+    jmp chain_failed
 @prefix:
     sty chain_prefix
 @copy:
@@ -353,7 +274,7 @@ chain:
     jsr MLI
     .byte $C6
     .word chain_prefix_args
-    bcs chain_failed
+    jcs chain_failed
     jsr MLI
     .byte $C8
     .word chain_open
@@ -361,6 +282,22 @@ chain:
     lda chain_ref
     sta chain_read_ref
     sta chain_close_ref
+    sta chain_eof_ref
+    ; Stage the file so the HGR menu stays visible until launch succeeds.
+    jsr MLI
+    .byte $D1
+    .word chain_eof
+    bcs @close_error
+    lda chain_length+2
+    bne @close_error
+    lda chain_length+1
+    cmp #>(MLI-GAME_STAGE)
+    bcs @close_error
+    sta chain_request+1
+    lda chain_length
+    sta chain_request
+    ora chain_request+1
+    beq @close_error
     jsr MLI
     .byte $CA
     .word chain_read
@@ -371,24 +308,48 @@ chain:
     plp
     bcs chain_failed
     lda chain_actual
-    ora chain_actual+1
-    beq chain_failed
+    cmp chain_request
+    bne chain_failed
+    lda chain_actual+1
+    cmp chain_request+1
+    bne chain_failed
+    jsr text_mode
+    ldx #0
+@page:
+    lda chain_actual+1
+    beq @tail
+@copy_page:
+    jsr copy_game_byte
+    inx
+    bne @copy_page
+    inc copy_game_byte+2
+    inc copy_game_byte+5
+    dec chain_actual+1
+    bra @page
+@tail:
+    cpx chain_actual
+    beq @start
+    jsr copy_game_byte
+    inx
+    bra @tail
+@start:
     jmp $2000
+@close_error:
+    jsr MLI
+    .byte $CC
+    .word chain_close
 chain_failed:
-    ldy #0
-@message:
-    lda chain_error,y
-    beq @stop
-    ora #$80
-    phy
-    jsr COUT
-    ply
-    iny
-    bne @message
-@stop:
-    bra @stop
+    lda #<chain_error
+    ldx #>chain_error
+    jsr screen
+    jsr key
+    jmp main
+copy_game_byte:
+    lda GAME_STAGE,x
+    sta $2000,x
+    rts
 chain_error:
-    .byte 13, "Cannot load game. Reboot to try again.", 0
+    .byte "Could not load the game.", 13, 13, "Press any key to return.", 0
 chain_prefix_args:
     .byte 1
     .word chain_prefix
@@ -403,9 +364,14 @@ chain_read:
     .byte 4
 chain_read_ref:
     .byte 0
-    .word $2000, $9F00
+    .word GAME_STAGE
+chain_request:
+    .word 0
 chain_actual:
     .word 0
+chain_eof: .byte 2
+chain_eof_ref: .byte 0
+chain_length: .res 3, 0
 chain_close:
     .byte 1
 chain_close_ref:

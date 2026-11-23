@@ -284,11 +284,7 @@ print_bcd:
     clc
     adc #'0'
 edit_char:
-    ora #$80
-    phy
-    jsr COUT
-    ply
-    rts
+    jmp hgr_char
 
 open_save:
     jsr MLI
@@ -373,19 +369,19 @@ write_count: .word 0
 
 edit_u2_path: .byte .strlen("/U8/PLY/PLAYER"), "/U8/PLY/PLAYER"
 edit_save_names: .byte "ULTIMA3/ROST", "ULTIMA3/PLRS"
-edit_files: .byte 13, "  ULTIMA III PARTY EDITOR", 13, 13
-    .byte "  P  Active party", 13, "  R  Character roster", 13, 13, "  Esc  Back", 0
-roster_slots: .byte 13, "  CHARACTER ROSTER", 13, 13, "  Select a slot from A to T.", 13, 13, "  Esc  Back", 0
-party_slots: .byte 13, "  ACTIVE PARTY", 13, 13, "  Select a member from A to D.", 13, 13, "  Esc  Back", 0
-edit_header: .byte 13, "  Character  ", 0
-edit_u2_fields: .byte 13, 13, "  1  Strength", 13, "  2  Agility", 13, "  3  Stamina", 13
-    .byte "  4  Charisma", 13, "  5  Wisdom", 13, "  6  Intelligence", 13
-    .byte "  7  Food", 13, "  8  Gold", 13, 13, "  Esc  Back", 0
-edit_u3_fields: .byte 13, 13, "  1  Strength", 13, "  2  Dexterity", 13, "  3  Intelligence", 13
-    .byte "  4  Wisdom", 13, "  5  Food", 13, "  6  Gold", 13, 13, "  Esc  Back", 0
-edit_current: .byte 13, 13, "  Current  ", 0
-edit_input: .byte 13, "  New      ", 0
-edit_confirm: .byte 13, 13, "  S  Save       Esc  Cancel", 0
-edit_saved: .byte 13, "  Saved. Press any key.", 0
-empty_slot: .byte 13, "  Empty slot. Press any key.", 0
-edit_error: .byte 13, "  Save file error. Press any key.", 0
+edit_files: .byte "Ultima III party editor", 13, 13
+    .byte "P  Active party", 13, "R  Character roster", 13, 13, "Esc  Back", 0
+roster_slots: .byte "Character roster", 13, 13, "Select a slot from A to T.", 13, 13, "Esc  Back", 0
+party_slots: .byte "Active party", 13, 13, "Select a member from A to D.", 13, 13, "Esc  Back", 0
+edit_header: .byte "Character  ", 0
+edit_u2_fields: .byte 13, 13, "1  Strength", 13, "2  Agility", 13, "3  Stamina", 13
+    .byte "4  Charisma", 13, "5  Wisdom", 13, "6  Intelligence", 13
+    .byte "7  Food", 13, "8  Gold", 13, "Esc  Back", 0
+edit_u3_fields: .byte 13, 13, "1  Strength", 13, "2  Dexterity", 13, "3  Intelligence", 13
+    .byte "4  Wisdom", 13, "5  Food", 13, "6  Gold", 13, "Esc  Back", 0
+edit_current: .byte 13, "Current  ", 0
+edit_input: .byte 13, "New      ", 0
+edit_confirm: .byte 13, "S  Save       Esc  Cancel", 0
+edit_saved: .byte "Saved. Press any key.", 0
+empty_slot: .byte "Empty slot. Press any key.", 0
+edit_error: .byte "Save file error. Press any key.", 0
