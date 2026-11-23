@@ -1,0 +1,178 @@
+"""Build a bootable Ultim8 Ultimas ProDOS HDV from local source media."""
+
+import argparse
+import hashlib
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+from akalabeth import import_akalabeth
+from title import encode_shr, title_screen
+from ultima1_1981 import import_ultima1_1981
+from ultima2 import import_ultima2
+from ultima2_dos import import_ultima2_dos, EDITIONS
+from ultima3 import import_ultima3_player, SCENARIOS
+from ultima4 import import_ultima4
+from ultima5 import import_ultima5
+
+ROOT = Path(__file__).resolve().parents[1]
+SYSTEM_SHA256 = "398d333cb2ab92df9f8bb2cf64b946f2567116910eb8359cf4bdee5d4194f0fa"
+PORTS_SHA256 = "d517eeb3de10c24f01c8569717c5bbd031aa714264b7087893750c7dcb4a8ca9"
+U1_PROGRAM_SHA256 = "e8e42962a3cb0035cf23175e00065a680cca7954bf82958eec566b01993af469"
+U1_PLAYER_SHA256 = "24852125d6971fafb2e29260da66478134644f824cdf0f95abb105da01305ca8"
+PORTS = {
+    "Ultima.I": "U1.SYSTEM",
+    "Ultima.III": "LOADER.SYSTEM",
+    "Ultima.IV": "LOADER.SYSTEM",
+    "Ultima.V": "LOADER.SYSTEM",
+}
+
+
+def verify(path, expected):
+    with path.open("rb") as source:
+        digest = hashlib.file_digest(source, "sha256").hexdigest()
+    if digest != expected:
+        raise ValueError(f"Unexpected SHA-256 for {path}")
+
+
+def execute(tool, *args):
+    arguments = [arg.as_posix() if isinstance(arg, Path) else str(arg) for arg in args]
+    result = subprocess.run([str(tool), *arguments],
+                            cwd=ROOT, capture_output=True, text=True,
+                            encoding="utf-8", errors="replace")
+    if result.returncode or re.search(r"\b(?:Error\s*:|Error\(s\)\s*:\s*[1-9])",
+                                      result.stdout, re.IGNORECASE):
+        raise RuntimeError(result.stdout + result.stderr)
+    return result.stdout
+
+
+def cadius_extract(cadius, disk, path, folder):
+    execute(cadius, "EXTRACTFILE", disk, path, folder, "--quiet")
+    matches = list(folder.glob(path.rsplit("/", 1)[1] + "#*"))
+    if len(matches) != 1:
+        raise ValueError(f"Expected one extracted file: {path}")
+    return matches[0].read_bytes()
+
+
+def build(args, work):
+    def run(*values):
+        return execute(args.cadius, *values)
+
+    verify(args.system, SYSTEM_SHA256)
+    verify(args.ports, PORTS_SHA256)
+    verify(args.u1_program, U1_PROGRAM_SHA256)
+    verify(args.u1_player, U1_PLAYER_SHA256)
+    port_image = work / "Ports.hdv"
+    with ZipFile(args.ports) as archive, archive.open("8-bit Games.hdv") as source:
+        with port_image.open("wb") as target:
+            shutil.copyfileobj(source, target)
+
+    image = work / "Ultim8-Ultimas.hdv"
+    volume = "/U8/"
+    run("CREATEVOLUME", image, "U8", "8192KB")
+    with image.open("r+b") as target, args.system.open("rb") as source:
+        target.write(source.read(1024))
+
+    system = work / "System"
+    system.mkdir()
+    prodos = system / "PRODOS#FF0000"
+    prodos.write_bytes(cadius_extract(args.cadius, args.system,
+                                     "/PRODOS.2.4.3/PRODOS", work))
+    basic_system = cadius_extract(args.cadius, args.system,
+                                  "/PRODOS.2.4.3/BASIC.SYSTEM", work)
+    launcher = system / "ULTIM8.SYSTEM#FF2000"
+    execute("ca65", "-I", "src", "-o", work / "launcher.o", "src/launcher.s")
+    execute("ld65", "-C", "src/launcher.cfg", "-o", launcher, work / "launcher.o")
+    title_file = system / "TITLE.SHR#060000"
+    title_file.write_bytes(encode_shr(title_screen()))
+    run("ADDFOLDER", image, volume, system, "--quiet")
+
+    games = work / "Games"
+    games.mkdir()
+    akalabeth = games / "Akalabeth"
+    import_akalabeth(ROOT / "originals/Ultima 0 - Akalabeth/akalabeth/game.dsk",
+                     akalabeth, basic_system)
+    run("CREATEFOLDER", image, volume + "AKALABETH", "--quiet")
+    run("ADDFOLDER", image, volume + "AKALABETH/", akalabeth, "--quiet")
+
+    ultima1_1981 = games / "U1.1981"
+    import_ultima1_1981(args.u1_program, args.u1_player, ultima1_1981, basic_system)
+    run("CREATEFOLDER", image, volume + "U1.1981", "--quiet")
+    run("ADDFOLDER", image, volume + "U1.1981/", ultima1_1981, "--quiet")
+
+    import_ultima2(ROOT / "originals/Ultima 2/Ultima II - re-release (1989)",
+                   games, work, run)
+    for folder in ("PRGM", "PLY", "GALAC"):
+        run("CREATEFOLDER", image, volume + folder, "--quiet")
+        run("ADDFOLDER", image, volume + folder + "/", games / folder, "--quiet")
+
+    u2_loader = work / "u2dos.bin"
+    u2_labels = work / "u2dos.labels"
+    execute("ca65", "-o", work / "u2dos.o", "src/u2dos.s")
+    execute("ld65", "-C", "src/u2dos.cfg", "-o", u2_loader, "-Ln", u2_labels, work / "u2dos.o")
+    labels = {name.removeprefix("."): int(address, 16)
+              for _, address, name in map(str.split, u2_labels.read_text().splitlines())}
+    for folder in EDITIONS:
+        import_ultima2_dos(ROOT / "originals/Ultima 2", games / folder, u2_loader.read_bytes(), labels)
+        run("CREATEFOLDER", image, volume + folder, "--quiet")
+        run("ADDFOLDER", image, volume + folder + "/", games / folder, "--quiet")
+
+    for folder, loader in PORTS.items():
+        run("EXTRACTFOLDER", port_image, f"/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/{folder}",
+            games, "--quiet")
+        game = games / folder
+        if folder == "Ultima.III":
+            source = ROOT / "originals/Ultima 3"
+            for name, label in SCENARIOS.items():
+                scenario = games / name
+                shutil.copytree(game, scenario)
+                import_ultima3_player(
+                    source / f"Ultimore - {label} (woz-a-day collection)" / f"Ultimore - {label}.woz",
+                    scenario,
+                )
+                run("CREATEFOLDER", image, volume + name, "--quiet")
+                run("ADDFOLDER", image, volume + name + "/", scenario, "--quiet")
+            import_ultima3_player(source / "Ultima III/Ultima III side B.woz", game)
+        if folder == "Ultima.IV":
+            import_ultima4(ROOT / "originals/Ultima 4/Ultima IV", game)
+        if folder == "Ultima.V":
+            game = work / "UltimaV.April"
+            import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", game,
+                           games / folder, work, run)
+        if not list(game.glob(loader + "#FF*")):
+            raise ValueError(f"Missing {loader} in {folder}")
+        run("CREATEFOLDER", image, volume + folder, "--quiet")
+        run("ADDFOLDER", image, volume + folder + "/", game, "--quiet")
+
+    print(run("CHECKVOLUME", image))
+    image.replace(args.output)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cadius", default="cadius", help="Path to Cadius 1.4.5 or later")
+    parser.add_argument("--system", type=Path, default=ROOT / "inputs/ProDOS_2_4_3.po")
+    parser.add_argument("--ports", type=Path, default=ROOT / "inputs/8-bit_Games.zip")
+    parser.add_argument("--u1-program", type=Path, default=ROOT / "inputs/ultima_1.dsk")
+    parser.add_argument("--u1-player", type=Path, default=ROOT / "inputs/ultima_2.dsk")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/Ultim8-Ultimas.hdv")
+    parser.add_argument("--replace", action="store_true", help="Replace an existing image")
+    args = parser.parse_args()
+    args.system = args.system.resolve()
+    args.ports = args.ports.resolve()
+    args.u1_program = args.u1_program.resolve()
+    args.u1_player = args.u1_player.resolve()
+    args.output = args.output.resolve()
+    if args.output.exists() and not args.replace:
+        parser.error(f"{args.output} already exists. Use --replace to overwrite its saves.")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ultim8-", dir=args.output.parent) as temporary:
+        build(args, Path(temporary))
+    print(args.output)
+
+
+if __name__ == "__main__":
+    main()

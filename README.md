@@ -1,2 +1,106 @@
 # Ultim8 Ultimas
-The ultimate compendium of 8-bit Apple II Ultimas
+
+One bootable ProDOS HDV for the 8-bit Apple II Ultima games. Use an enhanced
+Apple //e with at least 128 KB of RAM and a writable ProDOS block device.
+The launcher also supports the Apple IIgs.
+
+## Start the archive
+
+Boot `build/Ultim8-Ultimas-Expanded.hdv` as a hard disk. If a Super Hi-Res title
+appears, press any key to continue. Use the number keys to select a game or
+edition. Press Esc to leave an edition menu, X for Extras, or C for Credits.
+To return from a game, reboot from the HDV. Keep the ProDOS volume name
+`U8` because Ultima II Trilogy uses it to select its data directories.
+
+The launcher checks for an Apple IIgs, VidHD, or Appletini before it enables
+Super Hi-Res. Other systems start at the 40-column menu.
+
+## Editions
+
+| Edition | Data in the HDV |
+| --- | --- |
+| Akalabeth | DOS files extracted from `originals/` and launched with ProDOS BASIC.SYSTEM |
+| Ultima I, Original (1981) | Program, maps, and graphics from the DOS 3.3 preservation conversion of the 1981 release. BASIC.SYSTEM loads maps and saves from the HDV. |
+| Ultima I, The Beginning (1986) | ProDOS edition from Alex Lee’s collection |
+| Ultima II, revision 3 (1982) | Files from the three 4am-preserved disks in `originals/`. The game uses native ProDOS file calls. |
+| Ultima II, Trilogy (1989) | Program, Player, and Galactic files from `originals/`. The game switches ProDOS directories on the HDV. |
+| Ultima II, Beastie DHGR | Files from Beastie’s three disks in `originals/`. The port keeps double hi-res graphics and uses native ProDOS file calls. |
+| Ultima III, Exodus | Supplied Player disk data with the ProDOS engine from Alex Lee’s collection |
+| Ultimore, Egypt / Pirate World / Slavelords / Spaceship Crash | Maps, dialogue, graphics, and saves extracted from the four supplied WOZ images. Each scenario uses its own directory. |
+| Ultima IV, Quest of the Avatar | Disk files, maps, and saves from `originals/` with the ProDOS port's loader and relocated modules |
+| Ultima V, Warriors of Destiny (12-Apr-1988) | Files and raw map data from all eight sides in `originals/`. The hard-drive changes cover the loader, DinkeyDOS, and the world-map read in TEMP.SUBS. |
+
+Each Ultima II edition has its own Player and Galactic files. Revision 3 and
+Beastie’s edition store the active disk side in the last byte of their
+`PLAYER` file so a saved game can reopen the correct map directory.
+In Ultima I (1981), confirming a new character replaces the current
+character and restores the four world maps.
+
+Use **Initiate new game** in Ultima IV to replace the saved party supplied on
+the Britannia source disk. In Ultima V, **Create New Character** sets up a new
+party. The Ultima IV transfer option in Ultima V still needs verification.
+
+## Edit a save
+
+Open Extras and select the Ultima II Trilogy character editor or Ultima III
+party editor. Create a character in the game first. In Ultima III, select
+Exodus or an Ultimore scenario. Select the active party or the roster, then
+select a slot by letter. Edit an active character in the active party. The
+roster acts as the source when you form a new party.
+
+Select an attribute. Enter the same number of digits as the current value,
+including any leading zeroes. Use S to save or Esc to cancel. Edits apply to
+the selected save file on the HDV.
+
+## Build the HDV
+
+Install Python 3.11 or later, Pillow 10.1 or later, cc65, and Cadius 1.4.5.
+Put `ca65`, `ld65`, and `cadius` on PATH or pass the path to Cadius with
+`--cadius`.
+
+Place the following input files in `inputs/`. The builder checks their
+SHA-256 hashes before it extracts files.
+
+- `ProDOS_2_4_3.po` from the 140 KB ProDOS 2.4.3 release. [ProDOS 2.4.3](https://prodos8.com/releases/prodos-243/)
+- `8-bit_Games.zip` containing `8-bit Games.hdv`. The reference ports live under `PRODOSHACKGAMES/U/`. [Alex Lee’s 8-bit Games collection](https://www.whatisthe2gs.apple2.org.za/time-out-for-some-8-bit-fun-iigs-style/) · [Download](https://www.whatisthe2gs.apple2.org.za/files/8-bit_Games.zip)
+- `ultima_1.dsk` and `ultima_2.dsk` from the DOS 3.3 preservation conversion of the 1981 Ultima I disks. These supply the program and player files for the ProDOS port. [Apple II Asimov archive](https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/games/rpg/ultima/ultima_I/)
+
+```powershell
+python tools/build.py --output build/Ultim8-Ultimas-Expanded.hdv
+```
+
+Use `--output` to build another copy. The builder requires `--replace`
+before it overwrites an existing image and the saves in it.
+
+## Verification
+
+The 8 MiB HDV passes Cadius volume checks. Tests in GSSquared used an enhanced
+//e with the HDV mounted as the only disk. Ultima I (1981) created a
+character, entered the outdoor map, saved and reloaded after a reboot.
+An in-game position set with the debugger also verified the Montor city
+overlay. Ultima II revision 3 and Beastie DHGR created characters, reached
+the world map, and saved. Both loaded the original Galactic map 60 byte
+for byte from prepared saves and then saved from that map. A flight test
+in Beastie DHGR used the debugger to set ship coordinates and verified
+the map loads on Earth and Uranus. Ultima II Trilogy created a character
+and entered the world. Akalabeth reached the outdoor map. Ultima IV opened
+its supplied Britannia save, and Ultimore Pirate World reached its scenario
+map. Ultima V created a character, entered the world, moved, and saved to
+the HDV.
+
+The Ultima V payload matches 164 files and seven raw data ranges from the
+April disks byte for byte. DinkeyDOS and TEMP.SUBS contain the HDV I/O
+changes. The IIgs emulation check compared all 32 KB of SHR display data to
+the generated title. Save editor checks verified exact byte changes for
+Ultima II Trilogy, the Exodus roster and active party, and Pirate World.
+
+## Credits
+
+- **Richard Garriott and Origin Systems** for Ultima.
+- **4AM** for disk preservation, Passport, and the Total Replay examples.
+- **qkumba** for the ProDOS conversions and the Appletini detection example.
+- **Alex Lee** for preserving and documenting the ProDOS ports in 8-bit Games.
+- **Beastie** for the Ultima II DHGR edition.
+- **John Brooks and the ProDOS team** for ProDOS 2.4.3.
+
+See [third-party notices](THIRD-PARTY-NOTICES.md) for the launcher’s reference code.
