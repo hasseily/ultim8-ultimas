@@ -1,0 +1,61 @@
+----------------Ultima V---------------
+A 4am crack                  2024-12-07
+---------------------------------------
+
+Name: Ultima V
+Version: 12-APR-88 (according to file
+  metadata)
+Genre: RPG
+Year: 1988
+Credits: Lord British, Mark Hammer,
+  Steve Meuse, John Miles, Toshi Morita
+  Dallas Snell, Denis Loubet, Kenneth
+  Arnold
+Publisher: Origin Software
+Platform: Apple ][+ or later (64K)
+Media: 5.25-inch disk
+Sides: 8
+OS: Dinkey-DOS
+Previous cracks: none (of this version)
+
+There are 8 disks:
+
+  1. Program
+  2. Dungeon
+  3. Britannia
+  4. Underworld
+  5. Towne
+  6. Dwelling
+  7. Castle
+  8. Keep
+
+This disk was automatically cracked by
+Passport. Here is the transcript of the
+program disk:
+
+                 --v--
+
+Reading from S6,D1
+T00,S00 Found ProDOS bootloader
+T00,S0B Volume name is ULTIMA5
+T00,S0B Found Dinkey-DOS
+Using built-in RWTS
+Writing to RAM disk
+T01,S04 RWTS alters the sector ID if the
+address epilogue contains timing bits
+Writing to S6,D2
+Crack complete. Press any key
+
+                 --^--
+
+More information and source code is
+available at
+https://archive.org/details/Passport4am
+
+Other disks are unprotected.
+
+Quod erat liberandum.
+
+---------------------------------------
+A 4am crack                    No. 3295
+------------------EOF------------------

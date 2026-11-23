@@ -1,0 +1,45 @@
+---------------Ultima II---------------
+A 4am crack                  2018-09-26
+---------------------------------------
+
+Name: Ultima II (Origin re-release)
+Genre: RPG
+Year: 1989
+Credits: Lord British
+Publisher: Origin Systems
+Platform: Apple ][+ or later (64K)
+Media: 5.25-inch disk
+Sides: 3
+OS: ProDOS 1.4
+
+This disk was automatically cracked by
+Passport. Here is the transcript for
+disk 1:
+
+                 --v--
+
+Reading from S6,D1
+T00,S00 Found ProDOS bootloader
+T00,S0B Volume name is ULTIMA2
+Using built-in RWTS
+Writing to RAM disk
+T04,S0A RWTS accepts $D4 or $D5 for the
+first address prologue nibble.
+T04,S0A RWTS accepts $DE or a timing bit
+for the first address epilogue nibble.
+Writing to S6,D2
+Crack complete. Press any key
+
+                 --^--
+
+More information and source code is
+available at
+https://archive.org/details/Passport4am
+
+Other disks are unprotected.
+
+Quod erat liberandum.
+
+---------------------------------------
+A 4am crack                    No. 1833
+------------------EOF------------------
