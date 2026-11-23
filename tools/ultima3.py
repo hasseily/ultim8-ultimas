@@ -54,3 +54,35 @@ def import_ultima3_player(source: Path, target: Path) -> None:
         if len(paths) != 1 or paths[0].stat().st_size != length:
             raise ValueError(f"Unexpected Ultima III port layout for {name}")
         paths[0].write_bytes(image[start:start + length])
+
+
+def label_ultimore(target: Path, scenario: str) -> None:
+    """Show the selected scenario in the ProDOS engine's opening and options."""
+    boot = target / "ULTIMA3/BOOT#061000"
+    data = bytearray(boot.read_bytes())
+
+    def game_text(text: str) -> bytes:
+        return bytes(char | 0x80 for char in text.encode("ascii"))
+
+    def replace(address: int, old: bytes, new: bytes) -> None:
+        offset = address - 0x1000
+        if len(new) != len(old) or data[offset:offset + len(old)] != old:
+            raise ValueError(f"Unexpected Ultima III BOOT bytes at ${address:04X}")
+        data[offset:offset + len(new)] = new
+
+    # Center the title inside the existing 36-cell stripe.
+    stripe = b"\x9B\x9C" * 14
+    title = game_text(f"ULTIMORE: {scenario.upper()}")
+    left = (36 - len(title)) // 2
+    right = 36 - left - len(title)
+    replace(0x1164,
+            stripe[:13] + b"\x1D" + game_text("ULTIMA III") + b"\x1F" + stripe[1:14],
+            stripe[:left] + b"\x1D" + title + b"\x1F" + stripe[1:right + 1])
+
+    for address, old, new in (
+        (0x126C, "FROM THE DEPTHS OF HELL...", "ULTIMORE"),
+        (0x1292, "...HE COMES FOR VENGEANCE!", scenario.upper()),
+    ):
+        replace(address, game_text(old), game_text(new.center(len(old))))
+
+    boot.write_bytes(data)

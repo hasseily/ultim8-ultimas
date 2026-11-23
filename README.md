@@ -39,6 +39,9 @@ Beastie’s edition store the active disk side in the last byte of their
 In Ultima I (1981), confirming a new character replaces the current
 character and restores the four world maps.
 
+Each Ultimore scenario shows its name at the Ultima III opening prompt and
+in the options menu. Select **Journey onward** to play the selected scenario.
+
 Use **Initiate new game** in Ultima IV to replace the saved party supplied on
 the Britannia source disk. In Ultima V, **Create New Character** sets up a new
 party. The Ultima IV transfer option in Ultima V still needs verification.

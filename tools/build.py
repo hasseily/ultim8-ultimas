@@ -15,7 +15,7 @@ from title import encode_shr, title_screen
 from ultima1_1981 import import_ultima1_1981
 from ultima2 import import_ultima2
 from ultima2_dos import import_ultima2_dos, EDITIONS
-from ultima3 import import_ultima3_player, SCENARIOS
+from ultima3 import import_ultima3_player, label_ultimore, SCENARIOS
 from ultima4 import import_ultima4
 from ultima5 import import_ultima5
 
@@ -136,6 +136,7 @@ def build(args, work):
                     source / f"Ultimore - {label} (woz-a-day collection)" / f"Ultimore - {label}.woz",
                     scenario,
                 )
+                label_ultimore(scenario, label)
                 run("CREATEFOLDER", image, volume + name, "--quiet")
                 run("ADDFOLDER", image, volume + name + "/", scenario, "--quiet")
             import_ultima3_player(source / "Ultima III/Ultima III side B.woz", game)
