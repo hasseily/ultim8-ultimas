@@ -17,8 +17,10 @@ To return from a game, reboot from the HDV. Keep the ProDOS volume name
 Appletini on the //e uses 320×400 interlaced Brooks SHR when its slot-7
 LINTXT interface is available. Apple IIgs, VidHD, and Appletini without
 that interface use 320×200 Super Hi-Res. The HGR title shows the centered
-logo. The menus, credits, and save editors use full-screen HGR and the
-hand-drawn bitmap font from Appletini Demos.
+logo. The menus, credits, and save editors use full-screen HGR. The build
+reads their bitmap font from the 1989 Ultima II program disk in
+`originals/`. A few punctuation glyphs come from Appletini Demos to fill
+positions the game uses for symbols.
 
 ## Editions
 

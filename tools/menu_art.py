@@ -1,11 +1,11 @@
-"""Build the Ultim8 HGR wordmark and pack its bitmap font."""
+"""Build the Ultim8 HGR wordmark and import the Ultima II bitmap font."""
 
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 
 
-FONT_SOURCE = Path(__file__).resolve().parents[1] / "assets/menu-font.txt"
+FALLBACK_FONT = Path(__file__).resolve().parents[1] / "assets/menu-font.txt"
 
 
 # Draw the wordmark at pixel scale, including the serifs and sloping stems.
@@ -26,13 +26,27 @@ WORDMARK = {
 }
 
 
-def load_font():
+def load_fallback_font():
     lines = (line.partition("#")[0].strip()
-             for line in FONT_SOURCE.read_text(encoding="ascii").splitlines())
+             for line in FALLBACK_FONT.read_text(encoding="ascii").splitlines())
     glyphs = [bytes.fromhex(line) for line in lines if line]
     if len(glyphs) != 95 or any(len(glyph) != 8 or max(glyph) > 0x7F for glyph in glyphs):
-        raise ValueError(f"Expected 95 7-by-8 ASCII glyphs in {FONT_SOURCE}")
+        raise ValueError(f"Expected 95 7-by-8 ASCII glyphs in {FALLBACK_FONT}")
     return b"".join(glyphs)
+
+
+def load_ultima2_font(source):
+    htxt = source.read_bytes()
+    if len(htxt) != 256 * 8:
+        raise ValueError(f"Expected 256 8-byte glyphs in Ultima II's {source}")
+    # HTXT assigns printable ASCII to high-bit codes. Clear the HGR phase bit.
+    font = bytearray(row & 0x7F for row in htxt[0xA0 * 8 : 0xFF * 8])
+    fallback = load_fallback_font()
+    # The game uses these ASCII positions for screen symbols or leaves them blank.
+    for char in "@\\^_`{|}~":
+        offset = (ord(char) - 32) * 8
+        font[offset : offset + 8] = fallback[offset : offset + 8]
+    return font
 
 
 def make_logo(font):
@@ -62,7 +76,7 @@ def make_logo(font):
                  for y in range(logo.height) for x in range(0, logo.width, 7))
 
 
-def write_menu_art(folder):
-    font = load_font()
+def write_menu_art(folder, ultima2_font):
+    font = load_ultima2_font(ultima2_font)
     (folder / "menu-font.bin").write_bytes(font)
     (folder / "menu-logo.bin").write_bytes(make_logo(font))

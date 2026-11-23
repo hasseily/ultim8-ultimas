@@ -84,16 +84,19 @@ def build(args, work):
                                      "/PRODOS.2.4.3/PRODOS", work))
     basic_system = cadius_extract(args.cadius, args.system,
                                   "/PRODOS.2.4.3/BASIC.SYSTEM", work)
+    games = work / "Games"
+    games.mkdir()
+    import_ultima2(ROOT / "originals/Ultima 2/Ultima II - re-release (1989)",
+                   games, work, run)
+
     launcher = system / "ULTIM8.SYSTEM#FF2000"
-    write_menu_art(work)
+    write_menu_art(work, games / "PRGM/HTXT#065000")
     execute("ca65", "-I", "src", "--bin-include-dir", work,
             "-o", work / "launcher.o", "src/launcher.s")
     execute("ld65", "-C", "src/launcher.cfg", "-o", launcher, work / "launcher.o")
     write_title_assets(system)
     run("ADDFOLDER", image, volume, system, "--quiet")
 
-    games = work / "Games"
-    games.mkdir()
     akalabeth = games / "Akalabeth"
     import_akalabeth(ROOT / "originals/Ultima 0 - Akalabeth/akalabeth/game.dsk",
                      akalabeth, basic_system)
@@ -105,8 +108,6 @@ def build(args, work):
     run("CREATEFOLDER", image, volume + "U1.1981", "--quiet")
     run("ADDFOLDER", image, volume + "U1.1981/", ultima1_1981, "--quiet")
 
-    import_ultima2(ROOT / "originals/Ultima 2/Ultima II - re-release (1989)",
-                   games, work, run)
     for folder in ("PRGM", "PLY", "GALAC"):
         run("CREATEFOLDER", image, volume + folder, "--quiet")
         run("ADDFOLDER", image, volume + folder + "/", games / folder, "--quiet")
