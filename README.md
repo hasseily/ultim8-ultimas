@@ -48,7 +48,9 @@ in the options menu. Select **Journey onward** to play the selected scenario.
 
 Use **Initiate new game** in Ultima IV to replace the saved party supplied on
 the Britannia source disk. In Ultima V, **Create New Character** sets up a new
-party. The Ultima IV transfer option in Ultima V still needs verification.
+party. Choose **Transfer from Ultima IV** to start a new Ultima V party using
+the lead character from the Ultima IV Britannia save on the HDV. Follow the
+game's prompts to convert the character.
 
 ## Edit a save
 
@@ -96,11 +98,13 @@ the map loads on Earth and Uranus. Ultima II Trilogy created a character
 and entered the world. Akalabeth reached the outdoor map. Ultima IV opened
 its supplied Britannia save, and Ultimore Pirate World reached its scenario
 map. Ultima V created a character, entered the world, moved, and saved to
-the HDV.
+the HDV. It also imported the Ultima IV lead character and entered the world
+with the converted party. A missing Ultima IV roster returned to the
+Ultima V menu and preserved its saves.
 
-The Ultima V payload matches 164 files and seven raw data ranges from the
-April disks byte for byte. DinkeyDOS and TEMP.SUBS contain the HDV I/O
-changes. GSSquared boot checks verified the HGR title, standard SHR, and
+The Ultima V payload matches 163 files and seven raw data ranges from the
+April disks byte for byte. DinkeyDOS, TEMP.SUBS, and TRANSFER contain the HDV
+I/O changes. GSSquared boot checks verified the HGR title, standard SHR, and
 both Appletini Brooks fields and their line palettes. Each returned to the
 HGR menu after a keypress. Save editor checks verified exact byte changes
 for Ultima II Trilogy, the Exodus roster and active party, and Pirate World.

@@ -26,6 +26,7 @@ DOS_PATCH_SPANS = (
 )
 APR_DOS_SHA = "221e5db5a95547193f06aea363c55960d02f1e43311a6c6e367ebcaeed0268ae"
 HD_DOS_SHA = "8a2ad8f8fe258fdfcf2eb63123a2bc28888373b3b803df8809f063dc2e38a170"
+APR_TRANSFER_SHA = "d1ee4126fae31ed2222017edf62255d695533bf7cdd36dfc2648398949541a21"
 
 
 def patch_dos(april, reference):
@@ -39,7 +40,18 @@ def patch_dos(april, reference):
     return patched
 
 
-def import_ultima5(source: Path, target: Path, reference: Path, work: Path, run):
+def patch_transfer(path: Path, reader: bytes) -> None:
+    data = bytearray(path.read_bytes())
+    if sha256(data).hexdigest() != APR_TRANSFER_SHA or not 0 < len(reader) <= 0x83CF - 0x8188:
+        raise ValueError("Unexpected Ultima V transfer overlay or reader length")
+    data[0x188:0x188 + len(reader)] = reader
+    # Enter the new reader after the original transfer heading at $8E41.
+    data[0xE41:0xE44] = bytes.fromhex("4C 88 81")
+    path.write_bytes(data)
+
+
+def import_ultima5(source: Path, target: Path, reference: Path, work: Path, run,
+                   transfer_reader: bytes):
     target.mkdir()
     for side, label, volume, track_file, track_count in SIDES:
         filename = f"Ultima V v12-APR-88 (4am crack) disk {side} - {label}.dsk"
@@ -69,3 +81,5 @@ def import_ultima5(source: Path, target: Path, reference: Path, work: Path, run)
         raise ValueError("Unexpected Ultima V world-map read call")
     data[0x184:0x186] = bytes.fromhex("96 DA")
     temp.write_bytes(data)
+
+    patch_transfer(target / "ULTIMA5/TRANSFER#068000", transfer_reader)

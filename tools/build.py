@@ -149,8 +149,12 @@ def build(args, work):
                                            game, sector_reader.read_bytes())
         if folder == "Ultima.V":
             game = work / "UltimaV.April"
+            transfer_reader = work / "u5transfer.bin"
+            execute("ca65", "-o", work / "u5transfer.o", "src/u5_transfer.s")
+            execute("ld65", "-C", "src/u5_transfer.cfg",
+                    "-o", transfer_reader, work / "u5transfer.o")
             import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", game,
-                           games / folder, work, run)
+                           games / folder, work, run, transfer_reader.read_bytes())
         if not list(game.glob(loader + "#FF*")):
             raise ValueError(f"Missing {loader} in {folder}")
         run("CREATEFOLDER", image, volume + folder, "--quiet")
