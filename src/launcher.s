@@ -13,6 +13,7 @@ PTR      = $06
 GAME_STAGE = $6000
 
 .import __CHAIN_LOAD__, __CHAIN_RUN__, __CHAIN_SIZE__
+.import __SPLASH_LOAD__, __SPLASH_RUN__, __SPLASH_SIZE__
 
 .segment "CODE"
 start:
@@ -23,6 +24,17 @@ start:
     jsr setup_video
     jsr hgr_clear
     jsr show_hgr
+    lda #<__SPLASH_LOAD__
+    sta PTR
+    lda #>__SPLASH_LOAD__
+    sta PTR+1
+    lda #<__SPLASH_RUN__
+    sta PTR+2
+    lda #>__SPLASH_RUN__
+    sta PTR+3
+    ldx #>__SPLASH_SIZE__
+    lda #<__SPLASH_SIZE__
+    jsr install_code
     jsr splash
 main:
     lda #<main_menu
@@ -204,6 +216,13 @@ launch:
     lda #>__CHAIN_RUN__
     sta PTR+3
     ldx #>__CHAIN_SIZE__
+    lda #<__CHAIN_SIZE__
+    jsr install_code
+    jmp chain
+
+; Copy X pages and A bytes from PTR to PTR+2.
+install_code:
+    sta @length+1
     ldy #0
 @page:
     cpx #0
@@ -218,16 +237,16 @@ launch:
     dex
     bra @page
 @tail:
-    cpy #<__CHAIN_SIZE__
+@length:
+    cpy #0
     beq @enter
     lda (PTR),y
     sta (PTR+2),y
     iny
     bra @tail
 @enter:
-    jmp chain
+    rts
 
-.include "shr.inc"
 .include "editor.inc"
 .include "hgr.inc"
 .include "menu.inc"
@@ -376,3 +395,6 @@ chain_close:
     .byte 1
 chain_close_ref:
     .byte 0
+
+.segment "SPLASH"
+.include "shr.inc"

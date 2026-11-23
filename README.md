@@ -6,17 +6,19 @@ The launcher also supports the Apple IIgs.
 
 ## Start the archive
 
-Boot `build/Ultim8-Ultimas-HiRes.hdv` as a hard disk. If a Super Hi-Res title
-appears, press any key to continue to the High Resolution (HGR) launcher.
+Boot `build/Ultim8-Ultimas-Splash.hdv` as a hard disk. Press any key at the
+title screen to continue to the High Resolution (HGR) launcher.
 Use the arrow keys to move and Return to select. The numbered shortcuts
 open games or editions directly. Press X for Extras, C for Credits, or
 Esc to return from an edition menu.
 To return from a game, reboot from the HDV. Keep the ProDOS volume name
 `U8` because Ultima II Trilogy uses it to select its data directories.
 
-The launcher checks for an Apple IIgs, VidHD, or Appletini before it enables
-Super Hi-Res. The menus, credits, and save editors use full-screen HGR and
-the hand-drawn bitmap font from Appletini Demos.
+Appletini on the //e uses 320×400 interlaced Brooks SHR when its slot-7
+LINTXT interface is available. Apple IIgs, VidHD, and Appletini without
+that interface use 320×200 Super Hi-Res. The HGR title shows the centered
+logo. The menus, credits, and save editors use full-screen HGR and the
+hand-drawn bitmap font from Appletini Demos.
 
 ## Editions
 
@@ -72,7 +74,7 @@ SHA-256 hashes before it extracts files.
 - `ultima_1.dsk` and `ultima_2.dsk` from the DOS 3.3 preservation conversion of the 1981 Ultima I disks. These supply the program and player files for the ProDOS port. [Apple II Asimov archive](https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/games/rpg/ultima/ultima_I/)
 
 ```powershell
-python tools/build.py --output build/Ultim8-Ultimas-HiRes.hdv
+python tools/build.py --output build/Ultim8-Ultimas-Splash.hdv
 ```
 
 Use `--output` to build another copy. The builder requires `--replace`
@@ -96,9 +98,10 @@ the HDV.
 
 The Ultima V payload matches 164 files and seven raw data ranges from the
 April disks byte for byte. DinkeyDOS and TEMP.SUBS contain the HDV I/O
-changes. The IIgs emulation check compared all 32 KB of SHR display data to
-the generated title. Save editor checks verified exact byte changes for
-Ultima II Trilogy, the Exodus roster and active party, and Pirate World.
+changes. GSSquared boot checks verified the HGR title, standard SHR, and
+both Appletini Brooks fields and their line palettes. Each returned to the
+HGR menu after a keypress. Save editor checks verified exact byte changes
+for Ultima II Trilogy, the Exodus roster and active party, and Pirate World.
 
 ## Credits
 

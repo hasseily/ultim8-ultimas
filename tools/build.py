@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 from akalabeth import import_akalabeth
 from menu_art import write_menu_art
-from title import encode_shr, title_screen
+from title import write_title_assets
 from ultima1_1981 import import_ultima1_1981
 from ultima2 import import_ultima2
 from ultima2_dos import import_ultima2_dos, EDITIONS
@@ -89,8 +89,7 @@ def build(args, work):
     execute("ca65", "-I", "src", "--bin-include-dir", work,
             "-o", work / "launcher.o", "src/launcher.s")
     execute("ld65", "-C", "src/launcher.cfg", "-o", launcher, work / "launcher.o")
-    title_file = system / "TITLE.SHR#060000"
-    title_file.write_bytes(encode_shr(title_screen()))
+    write_title_assets(system)
     run("ADDFOLDER", image, volume, system, "--quiet")
 
     games = work / "Games"

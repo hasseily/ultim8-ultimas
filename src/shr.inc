@@ -2,19 +2,74 @@
 ; SmartPort controller ID before touching the IIgs video registers.
 splash:
     jsr detect_shr
-    bcs :+
+    bcc @hgr
+    lda has_brooks
+    beq @shr
+    jsr show_brooks
+    bcc @done
+@shr:
+    jsr show_shr
+    bcc @done
+@hgr:
+    lda #<hgr_path
+    ldx #>hgr_path
+    jsr splash_open
+    bcs @done
+    lda #0
+    ldx #$40
+    ldy #$60
+    jsr splash_load
+    php
+    jsr splash_close
+    plp
+    bcs @done
+    jmp splash_key
+@done:
     rts
-:
+
+show_shr:
+    lda #<shr_path
+    ldx #>shr_path
+    jsr splash_open
+    bcs @done
     lda #$01
     sta old_video
-    stz old_shadow
     lda is_gs
-    beq @open
+    beq @load
     lda $C029
     sta old_video
     lda $C035
     sta old_shadow
-@open:
+    stz $C035
+@load:
+    lda #$41               ; Linear addressing with SHR hidden.
+    sta $C029
+    lda #1
+    ldx #$20
+    ldy #$A0
+    jsr splash_load
+    php
+    jsr splash_close
+    plp
+    bcs @restore
+    lda #$C1
+    sta $C029
+    jsr splash_key
+    clc
+@restore:
+    lda old_video
+    sta $C029
+    lda is_gs
+    beq @done
+    lda old_shadow
+    sta $C035
+@done:
+    rts
+
+; A/X point to the Pascal path. The same read buffer works in all modes.
+splash_open:
+    sta splash_path
+    stx splash_path+1
     jsr MLI
     .byte $C8
     .word shr_open
@@ -22,24 +77,33 @@ splash:
     lda shr_ref
     sta shr_read_ref
     sta shr_close_ref
-    lda #$41               ; Linear addressing with SHR hidden.
-    sta $C029
-    stz $C035
-    stz $C035              ; Balance the speaker alias on a //e.
-    lda #$20
-    sta @store+2
+@done:
+    rts
+
+; A selects MAIN (0) or AUX (1). X and Y are the start and end page.
+; Read with MAIN selected, then use CPU stores to reach Appletini's mirror.
+splash_load:
+    stx @store+2
+    sty @end+1
+    sta @bank+1
 @page:
     jsr MLI
     .byte $CA
     .word shr_read
-    bcs @restore
+    bcs @bad
     lda shr_actual+1
     cmp #1
-    bne @restore
+    bne @bad
     lda shr_actual
-    bne @restore
+    bne @bad
+    php
+    sei                    ; An IRQ must see MAIN writes.
+@bank:
+    lda #0
+    beq :+
+    sta $C005
+:
     ldx #0
-    sta $C005              ; Writes to aux; instructions still in main.
 @byte:
     lda SHRPAGE,x
 @store:
@@ -47,27 +111,33 @@ splash:
     inx
     bne @byte
     sta $C004
+    plp
     inc @store+2
     lda @store+2
-    cmp #$A0
+@end:
+    cmp #0
     bne @page
-    lda #$C1
-    sta $C029
-    jsr key
-@restore:
-    lda old_video
-    sta $C029
-    lda old_shadow
-    sta $C035
-    sta $C035
+    clc
+    rts
+@bad:
+    sec
+    rts
+
+splash_close:
     jsr MLI
     .byte $CC
     .word shr_close
-@done:
+    rts
+
+splash_key:
+    bit KBD
+    bpl splash_key
+    bit KBDSTRB
     rts
 
 detect_shr:
     stz is_gs
+    stz has_brooks
     lda $FBB3
     cmp #$06
     bne @no
@@ -77,6 +147,10 @@ detect_shr:
     sec
     rts
 @cards:
+    jsr detect_lintxt
+    bcc :+
+    rts
+:
     sta $C00B              ; Expose slot 3's external ROM for the scan.
     ldx #$C7
 @slot:
@@ -142,10 +216,12 @@ appletini_args:
 is_gs: .byte 0
 old_video: .byte 0
 old_shadow: .byte 0
+hgr_path: .byte 13, "/U8/TITLE.HGR"
 shr_path: .byte 13, "/U8/TITLE.SHR"
 shr_open:
     .byte 3
-    .word shr_path, IOBUF
+splash_path:
+    .word 0, IOBUF
 shr_ref: .byte 0
 shr_read:
     .byte 4
@@ -155,3 +231,5 @@ shr_actual: .word 0
 shr_close:
     .byte 1
 shr_close_ref: .byte 0
+
+.include "brooks.inc"
