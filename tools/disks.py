@@ -1,6 +1,26 @@
-"""Read DOS 3.3 images and convert them to ProDOS block order."""
+"""Read DOS 3.3 images and locate entries on ProDOS volumes."""
 
 from pathlib import Path
+from typing import BinaryIO
+
+BLOCK_SIZE = 512
+
+
+def find_entry(image: BinaryIO, directory: int, name: str) -> bytes:
+    name_bytes = name.encode("ascii")
+    visited = set()
+    while directory and directory not in visited:
+        visited.add(directory)
+        image.seek(directory * BLOCK_SIZE)
+        block = image.read(BLOCK_SIZE)
+        if len(block) != BLOCK_SIZE:
+            break
+        for offset in range(4, BLOCK_SIZE - 39 + 1, 39):
+            entry = block[offset:offset + 39]
+            if entry[0] >> 4 in (1, 2, 3, 0xD) and entry[1:1 + (entry[0] & 0xF)] == name_bytes:
+                return entry
+        directory = int.from_bytes(block[2:4], "little")
+    raise ValueError(f"Missing ProDOS entry: {name}")
 
 
 def read_disk(source: Path) -> bytes:

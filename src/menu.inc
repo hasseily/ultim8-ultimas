@@ -1,6 +1,8 @@
 ; Menu pages carry a heading, row table, row count and starting scan line.
-; Each row contains a shortcut and a pointer to the label.
+; Each row contains a shortcut, a height in scan lines, and a label pointer.
 ROW_STEP = 14
+TALL_ROW = 20
+MENU_MAX_ROWS = 8
 MENU_ROWS = $0C
 
 choose_menu:
@@ -22,6 +24,8 @@ choose_menu:
     lda menu_heading
     ldx menu_heading+1
     jsr print
+    lda menu_first_row
+    sta menu_next_row
     stz menu_index
 @row:
     jsr draw_menu_item
@@ -39,10 +43,15 @@ choose_menu:
     lda menu_heading+1
     cmp #>blank_heading
     bne @sub_footer
-    lda #6
+    lda #3
     sta hgr_col
     lda #<main_controls
     ldx #>main_controls
+    jsr print
+    lda #33
+    sta hgr_col
+    lda #<main_version
+    ldx #>main_version
     bra @controls
 @sub_footer:
     lda #1
@@ -110,32 +119,16 @@ choose_menu:
     rts
 
 menu_item_offset:
-    sta menu_offset
     asl
-    clc
-    adc menu_offset
+    asl
     tay
-    rts
-
-menu_row:
-    ldx menu_first_row
-    cmp #0
-    beq @done
-    tay
-    txa
-@step:
-    clc
-    adc #ROW_STEP
-    dey
-    bne @step
-    tax
-@done:
     rts
 
 draw_menu_item:
-    lda menu_index
-    jsr menu_row
-    stx hgr_y
+    ldx menu_index
+    lda menu_next_row
+    sta menu_line,x
+    sta hgr_y
     lda #4
     sta hgr_col
     lda menu_index
@@ -144,6 +137,12 @@ draw_menu_item:
     jsr hgr_char
     lda #7
     sta hgr_col
+    sta hgr_left
+    iny
+    lda (MENU_ROWS),y
+    clc
+    adc menu_next_row
+    sta menu_next_row
     iny
     lda (MENU_ROWS),y
     pha
@@ -151,15 +150,27 @@ draw_menu_item:
     lda (MENU_ROWS),y
     tax
     pla
-    jmp print
+    jsr print
+    lda #TEXT_LEFT
+    sta hgr_left
+    rts
 
 mark_menu_item:
-    jsr menu_row
-    dex
-    dex
+    tax
+    jsr menu_item_offset
+    iny
+    lda (MENU_ROWS),y
+    cmp #ROW_STEP
+    bne :+
     lda #12
+:
     sta mark_rows
+    lda menu_line,x
+    tax
+    dex
+    dex
 @row:
+    jsr music_poll
     jsr hgr_line
     ldy #36
 @pixel:
@@ -177,45 +188,53 @@ mark_menu_item:
 main_selection: .byte 0
 menu_selection: .byte 0
 menu_index: .byte 0
-menu_offset: .byte 0
 menu_key: .byte 0
 mark_rows: .byte 0
+menu_next_row: .byte 0
+menu_line: .res MENU_MAX_ROWS, 0
 menu_heading: .word 0
 menu_items: .word 0
 menu_count: .byte 0
 menu_first_row: .byte 0
 
 main_controls: .asciiz "Arrows Move   Return Select"
+main_version: .asciiz "v1.0"
 sub_controls: .asciiz "Arrows Move   Return Select   Esc Back"
 blank_heading: .byte 0
-heading1: .asciiz "Ultima I"
-heading2: .asciiz "Ultima II"
+heading1: .byte "Ultima I:", 13, "The First Age of Darkness", 0
+heading2: .byte "Ultima II:", 13, "Revenge of the Enchantress", 0
 heading3: .asciiz "Ultima III"
 heading5: .asciiz "Ultima V (12-Apr-1988)"
 heading_extras: .asciiz "Extras"
 
 .macro menu label, heading, items, count, first_row
+    .assert count <= MENU_MAX_ROWS, error, "Too many menu rows"
 label:
     .word heading, items
     .byte count, first_row
 .endmacro
 
-menu main_menu, blank_heading, main_items, 8, 55
+menu main_menu, blank_heading, main_items, 8, 53
 menu menu1, heading1, items1, 2, 76
 menu menu2, heading2, items2, 3, 76
 menu menu3, heading3, items3, 5, 76
 menu menu5, heading5, items5, 1, 76
-menu extras_menu, heading_extras, extras_items, 2, 76
+menu extras_menu, heading_extras, extras_items, 5, 76
 
-.macro item shortcut, label
+.macro item shortcut, label, height
     .byte shortcut
+    .ifblank height
+        .byte ROW_STEP
+    .else
+        .byte height
+    .endif
     .word label
 .endmacro
 
 main_items:
     item '0', name0
-    item '1', heading1
-    item '2', heading2
+    item '1', heading1, TALL_ROW
+    item '2', heading2, TALL_ROW
     item '3', name3
     item '4', name4
     item '5', name5
@@ -237,8 +256,11 @@ items3:
 items5:
     item '1', name5_edition
 extras_items:
-    item '2', name_edit2
-    item '3', name_edit3
+    item '1', heading1, TALL_ROW
+    item '2', heading2, TALL_ROW
+    item '3', heading3
+    item '4', name4
+    item '5', name5
 
 name0: .asciiz "Akalabeth"
 name3: .asciiz "Ultima III: Exodus"
@@ -256,8 +278,6 @@ name3_pirate: .asciiz "Ultimore: Pirate World"
 name3_slavelords: .asciiz "Ultimore: Slavelords"
 name3_spaceship: .asciiz "Ultimore: Spaceship Crash"
 name5_edition: .asciiz "Warriors of Destiny"
-name_edit2: .asciiz "Ultima II Trilogy editor"
-name_edit3: .asciiz "Ultima III party editor"
 
 credits_text:
     .byte "Credits", 13, 13

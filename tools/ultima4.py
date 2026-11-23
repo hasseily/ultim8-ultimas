@@ -1,11 +1,8 @@
 """Import the supplied Ultima IV disks into qkumba's ProDOS layout."""
 
 from pathlib import Path
-from typing import BinaryIO
 
-from disks import dos_catalog, read_disk
-
-BLOCK_SIZE = 512
+from disks import BLOCK_SIZE, dos_catalog, find_entry, read_disk
 TRACK_EOF = 0xFFFF
 ALLOCATION_MARKER = b"\xA5"
 
@@ -81,23 +78,6 @@ def staged_block(block: bytes) -> bytes:
 def stage_track(payload: bytes) -> bytes:
     return b"".join(staged_block(payload[i:i + BLOCK_SIZE])
                     for i in range(0, len(payload), BLOCK_SIZE))
-
-
-def find_entry(image: BinaryIO, directory: int, name: str) -> bytes:
-    name_bytes = name.encode("ascii")
-    visited = set()
-    while directory and directory not in visited:
-        visited.add(directory)
-        image.seek(directory * BLOCK_SIZE)
-        block = image.read(BLOCK_SIZE)
-        if len(block) != BLOCK_SIZE:
-            break
-        for offset in range(4, BLOCK_SIZE - 39 + 1, 39):
-            entry = block[offset:offset + 39]
-            if entry[0] >> 4 in (1, 2, 3, 0xD) and entry[1:1 + (entry[0] & 0xF)] == name_bytes:
-                return entry
-        directory = int.from_bytes(block[2:4], "little")
-    raise ValueError(f"Missing Ultima IV ProDOS entry: {name}")
 
 
 def finish_tracks(path: Path, tracks: dict[str, bytes]) -> None:

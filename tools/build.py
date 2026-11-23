@@ -14,9 +14,10 @@ from menu_art import write_menu_art
 from stones import write_stones
 from title import write_title_assets
 from ultima1_1981 import import_ultima1_1981
+from ultima1_1986 import use_local_player_save
 from ultima2 import import_ultima2
 from ultima2_dos import import_ultima2_dos, EDITIONS
-from ultima3 import import_ultima3_player, label_ultimore, SCENARIOS
+from ultima3 import clear_roster_marker, import_ultima3_player, label_ultimore, SCENARIOS
 from ultima4 import finish_tracks, import_ultima4
 from ultima5 import import_ultima5
 
@@ -111,7 +112,16 @@ def build(args, work):
     write_menu_art(work, games / "PRGM/HTXT#065000")
     execute("ca65", "-I", "src", "-I", work, "--bin-include-dir", work,
             "-o", work / "launcher.o", "src/launcher.s")
-    execute("ld65", "-C", "src/launcher.cfg", "-o", launcher, work / "launcher.o")
+    linked = work / "launcher.bin"
+    launcher_labels = work / "launcher.labels"
+    execute("ld65", "-C", "src/launcher.cfg", "-o", linked,
+            "-Ln", launcher_labels, work / "launcher.o")
+    editor_size = next(int(address, 16) for _, address, label in map(
+        str.split, launcher_labels.read_text().splitlines()
+    ) if label == ".__EDITOR_SIZE__")
+    code = linked.read_bytes()
+    launcher.write_bytes(code[:-editor_size])
+    (system / "SAVE.EDITOR#066000").write_bytes(code[-editor_size:])
     write_title_assets(system)
     run("ADDFOLDER", image, volume, system, "--quiet")
 
@@ -142,25 +152,32 @@ def build(args, work):
         run("ADDFOLDER", image, volume + folder + "/", games / folder, "--quiet")
 
     for folder, loader in PORTS.items():
+        roster_staged = False
         if folder == "Ultima.V":
             game = ultima5
         else:
             run("EXTRACTFOLDER", port_image, f"/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/{folder}",
                 games, "--quiet")
             game = games / folder
+        if folder == "Ultima.I":
+            use_local_player_save(game)
         if folder == "Ultima.III":
             source = ROOT / "originals/Ultima 3"
             for name, label in SCENARIOS.items():
                 scenario = games / name
                 shutil.copytree(game, scenario)
-                import_ultima3_player(
+                scenario_roster_staged = import_ultima3_player(
                     source / f"Ultimore - {label} (woz-a-day collection)" / f"Ultimore - {label}.woz",
                     scenario,
                 )
                 label_ultimore(scenario, label)
                 run("CREATEFOLDER", image, volume + name, "--quiet")
                 run("ADDFOLDER", image, volume + name + "/", scenario, "--quiet")
-            import_ultima3_player(source / "Ultima III/Ultima III side B.woz", game)
+                if scenario_roster_staged:
+                    clear_roster_marker(image, name)
+            roster_staged = import_ultima3_player(
+                source / "Ultima III/Ultima III side B.woz", game
+            )
         if folder == "Ultima.IV":
             sector_reader = work / "u4sector.bin"
             execute("ca65", "-o", work / "u4sector.o", "src/u4_sector.s")
@@ -172,6 +189,8 @@ def build(args, work):
             raise ValueError(f"Missing {loader} in {folder}")
         run("CREATEFOLDER", image, volume + folder, "--quiet")
         run("ADDFOLDER", image, volume + folder + "/", game, "--quiet")
+        if roster_staged:
+            clear_roster_marker(image, folder)
         if folder == "Ultima.IV":
             finish_tracks(image, ultima4_tracks)
 

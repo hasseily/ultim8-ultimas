@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from disks import BLOCK_SIZE, find_entry
 from woz import read_woz2_disk
 
 SCENARIOS = {
@@ -44,16 +45,53 @@ for number, letter in enumerate("MNOPQRS"):
                          f"MAP{letter}": (start + 256, 2048)})
 
 
-def import_ultima3_player(source: Path, target: Path) -> None:
+ROSTER_ALLOCATION_MARKER = b"\xA5"
+
+
+def import_ultima3_player(source: Path, target: Path) -> bool:
     image = read_woz2_disk(source)
     if b"THIS IS A PLAYER DISK." not in bytes(byte & 0x7F for byte in image[:256]):
         raise ValueError(f"Expected an Ultima III player disk: {source}")
     files = target / "ULTIMA3"
+    roster_staged = False
     for name, (start, length) in PLAYER_FILES.items():
         paths = list(files.glob(name + "#*"))
         if len(paths) != 1 or paths[0].stat().st_size != length:
             raise ValueError(f"Unexpected Ultima III port layout for {name}")
-        paths[0].write_bytes(image[start:start + length])
+        data = image[start:start + length]
+        if name == "ROST" and not any(data[BLOCK_SIZE:]):
+            # A seedling only describes the first block. Force Cadius to
+            # create a sapling for an otherwise empty roster tail.
+            data = data[:-1] + ROSTER_ALLOCATION_MARKER
+            roster_staged = True
+        paths[0].write_bytes(data)
+    return roster_staged
+
+
+def clear_roster_marker(image_path: Path, folder: str) -> None:
+    with image_path.open("r+b") as image:
+        directory = 2
+        for name in (folder.upper(), "ULTIMA3"):
+            entry = find_entry(image, directory, name)
+            if entry[0] >> 4 != 0xD:
+                raise ValueError(f"Expected ProDOS directory: {folder}/{name}")
+            directory = int.from_bytes(entry[17:19], "little")
+        entry = find_entry(image, directory, "ROST")
+        length = PLAYER_FILES["ROST"][1]
+        eof = int.from_bytes(entry[21:24], "little")
+        if entry[0] >> 4 != 2 or eof != length:
+            raise ValueError(f"Expected ProDOS roster sapling: {folder}")
+        index_block = int.from_bytes(entry[17:19], "little")
+        image.seek(index_block * BLOCK_SIZE)
+        index = image.read(BLOCK_SIZE)
+        last_block, offset = divmod(length - 1, BLOCK_SIZE)
+        block = index[last_block] | index[last_block + 256] << 8
+        position = block * BLOCK_SIZE + offset
+        image.seek(position)
+        if not block or block == index_block or image.read(1) != ROSTER_ALLOCATION_MARKER:
+            raise ValueError(f"Missing roster allocation marker: {folder}")
+        image.seek(position)
+        image.write(b"\0")
 
 
 def label_ultimore(target: Path, scenario: str) -> None:

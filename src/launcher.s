@@ -18,6 +18,7 @@ music_stop = $0C06
 
 .import __CHAIN_LOAD__, __CHAIN_RUN__, __CHAIN_SIZE__
 .import __SPLASH_LOAD__, __SPLASH_RUN__, __SPLASH_SIZE__
+.import __EDITOR_SIZE__
 
 .segment "CODE"
 start:
@@ -160,11 +161,53 @@ extras:
     ldx #>extras_menu
     ldy #0
     jsr choose_menu
-    cmp #'2'
-    jeq edit_ultima2
-    cmp #'3'
-    jeq edit_ultima3_select
-    jmp main
+    cmp #$1B
+    jeq main
+    pha
+    jsr load_save_editor
+    pla
+    bcs @unavailable
+    jsr editor_entry
+    bra extras
+@unavailable:
+    lda #<editor_unavailable
+    ldx #>editor_unavailable
+    jsr screen
+    jsr key
+    bra extras
+
+load_save_editor:
+    lda #<editor_file
+    ldx #>editor_file
+    jsr splash_open
+    bcs @done
+    lda shr_ref
+    sta editor_load+1
+    jsr MLI
+    .byte $CA
+    .word editor_load
+    php
+    jsr splash_close
+    plp
+    bcs @done
+    lda editor_loaded
+    cmp #<__EDITOR_SIZE__
+    bne @short
+    lda editor_loaded+1
+    cmp #>__EDITOR_SIZE__
+    bne @short
+    clc
+@done:
+    rts
+@short:
+    sec
+    rts
+
+editor_load: .byte 4, 0
+    .word editor_entry, __EDITOR_SIZE__
+editor_loaded: .word 0
+editor_file: .byte 15, "/U8/SAVE.EDITOR"
+editor_unavailable: .byte "Save editor unavailable.", 13, "Press any key.", 0
 credits:
     lda #<credits_text
     ldx #>credits_text
@@ -255,7 +298,6 @@ install_code:
 @enter:
     rts
 
-.include "editor.inc"
 .include "hgr.inc"
 .include "menu.inc"
 
@@ -407,3 +449,6 @@ chain_close_ref:
 
 .segment "SPLASH"
 .include "shr.inc"
+
+.segment "EDITOR"
+.include "editor.inc"

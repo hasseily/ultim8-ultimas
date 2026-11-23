@@ -6,8 +6,8 @@ The launcher also supports the Apple IIgs.
 
 ## Start the archive
 
-Boot `build/Ultim8-Ultimas-Splash.hdv` as a hard disk. Press any key at the
-title screen to continue to the High Resolution (HGR) launcher.
+Boot [U8Ultima-1.0.hdv](releases/U8Ultima-1.0.hdv) as a hard disk. Press any
+key at the title screen to continue to the High Resolution (HGR) launcher.
 Use the arrow keys to move and Return to select. The numbered shortcuts
 open games or editions directly. Press X for Extras, C for Credits, or
 Esc to return from an edition menu.
@@ -45,7 +45,8 @@ Each Ultima II edition has its own Player and Galactic files. Revision 3 and
 Beastie’s edition store the active disk side in the last byte of their
 `PLAYER` file so a saved game can reopen the correct map directory.
 In Ultima I (1981), confirming a new character replaces the current
-character and restores the four world maps.
+character and restores the four world maps. Ultima I (1986) reads and
+writes its player save in the game's HDV directory.
 
 Each Ultimore scenario shows its name at the Ultima III opening prompt and
 in the options menu. Select **Journey onward** to play the selected scenario.
@@ -58,15 +59,16 @@ game's prompts to convert the character.
 
 ## Edit a save
 
-Open Extras and select the Ultima II Trilogy character editor or Ultima III
-party editor. Create a character in the game first. In Ultima III, select
-Exodus or an Ultimore scenario. Select the active party or the roster, then
-select a slot by letter. Edit an active character in the active party. The
-roster acts as the source when you form a new party.
+Open Extras, select Ultima I through V, and choose the edition when prompted.
+Create and save a character in the game first if the slot is empty. Ultima III
+and all four Ultimore scenarios let you edit the active party or the roster.
+The roster supplies characters when you form a new party. In Ultima IV and V,
+select a character by letter or press S for shared party supplies.
 
-Select an attribute. Enter the same number of digits as the current value,
-including any leading zeroes. Use S to save or Esc to cancel. Edits apply to
-the selected save file on the HDV.
+Choose an attribute and enter a decimal value within the displayed range.
+Press Return to accept the value, then S to save it or Esc to cancel. Each save
+changes the selected field in that edition's save file. The original Apple II
+Akalabeth has no character save.
 
 ## Build the HDV
 
@@ -84,7 +86,7 @@ SHA-256 hashes before it extracts files.
 - `ultima_1.dsk` and `ultima_2.dsk` from the DOS 3.3 preservation conversion of the 1981 Ultima I disks. These supply the program and player files for the ProDOS port. [Apple II Asimov archive](https://mirrors.apple2.org.za/ftp.apple.asimov.net/images/games/rpg/ultima/ultima_I/)
 
 ```powershell
-python tools/build.py --output build/Ultim8-Ultimas-Splash.hdv
+python tools/build.py
 ```
 
 Use `--output` to build another copy. The builder requires `--replace`
@@ -112,8 +114,9 @@ The Ultima V payload matches 163 files and seven raw data ranges from the
 April disks byte for byte. DinkeyDOS, TEMP.SUBS, and TRANSFER contain the HDV
 I/O changes. GSSquared boot checks verified the HGR title, standard SHR, and
 both Appletini Brooks fields and their line palettes. Each returned to the
-HGR menu after a keypress. Save editor checks verified exact byte changes
-for Ultima II Trilogy, the Exodus roster and active party, and Pirate World.
+HGR menu after a keypress. Save editor checks verified the exact disk
+writes for each edition, both Exodus save types in all five scenarios,
+and shared party supplies in Ultima IV and V.
 
 ## Credits
 
