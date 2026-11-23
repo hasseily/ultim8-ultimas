@@ -262,8 +262,9 @@ name_edit3: .asciiz "Ultima III party editor"
 credits_text:
     .byte "Credits", 13, 13
     .byte "Richard Garriott and Origin Systems", 13, "  Ultima games", 13
-    .byte "4AM", 13, "  Disk preservation and Total Replay", 13
-    .byte "qkumba", 13, "  ProDOS ports and Appletini probe", 13
+    .byte "4AM", 13, "  Disk preservation", 13
+    .byte "qkumba", 13, "  ProDOS ports", 13
     .byte "Alex Lee", 13, "  8-bit Games collection", 13
-    .byte "Beastie", 13, "  Ultima II DHGR edition", 13, 13
+    .byte "Beastie", 13, "  Ultima II DHGR edition", 13
+    .byte "Rikkles", 13, "  U8U Collection", 13
     .byte "Press any key to return.", 0

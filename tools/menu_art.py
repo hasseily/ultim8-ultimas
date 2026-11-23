@@ -1,29 +1,14 @@
-"""Build the Ultim8 HGR wordmark and import the Ultima II bitmap font."""
+"""Pack the HGR menu header and import the Ultima II bitmap font."""
 
+from itertools import groupby
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 
-FALLBACK_FONT = Path(__file__).resolve().parents[1] / "assets/menu-font.txt"
-
-
-# Draw the wordmark at pixel scale, including the serifs and sloping stems.
-WORDMARK = {
-    "U": ("###...###", ".#.....#.", ".#.....#.", ".#.....#.", ".#.....#.",
-          ".#.....#.", ".#.....#.", ".##...##.", "..#####..", "...###..."),
-    "L": ("#####....", "..##.....", "..##.....", "..##.....", "..##.....",
-          "..##.....", "..##.....", "..##....#", "..##...##", "#########"),
-    "T": ("#########", "#..##...#", "...##....", "...##....", "...##....",
-          "...##....", "...##....", "...##....", "...##....", ".######.."),
-    "I": ("#######", "..##...", "..##...", "..##...", "..##...",
-          "..##...", "..##...", "..##...", "..##...", "#######"),
-    "M": ("###.....###", ".###...###.", ".###...###.", ".#.##.##.#.",
-          ".#.##.##.#.", ".#..###..#.", ".#..###..#.", ".#...#...#.",
-          ".#.......#.", "###.....###"),
-    "8": ("..#####..", ".##...##.", ".##...##.", "..##.##..", "...###...",
-          "..#####..", ".##...##.", ".##...##.", ".##...##.", "..#####.."),
-}
+ASSETS = Path(__file__).resolve().parents[1] / "assets"
+FALLBACK_FONT = ASSETS / "menu-font.txt"
+MENU_HEADER = ASSETS / "menu-header.png"
 
 
 def load_fallback_font():
@@ -49,34 +34,22 @@ def load_ultima2_font(source):
     return font
 
 
-def make_logo(font):
-    # Twenty-four HGR bytes, centered inside the reserved corner areas.
-    logo = Image.new("1", (168, 36))
-    draw = ImageDraw.Draw(logo)
-    word = "ULTIM8"
-    width = sum((len(WORDMARK[char][0]) + 2) * 2 for char in word) - 4
-    left = (logo.width - width - 5) // 2
-    for char in word:
-        glyph = WORDMARK[char]
-        for y, row in enumerate(glyph):
-            for x, pixel in enumerate(row):
-                if pixel == "#":
-                    px, py = left + x * 2 + (9 - y) // 2, y * 2
-                    draw.rectangle((px, py, px + 1, py + 1), fill=1)
-        left += (len(glyph[0]) + 2) * 2
-    draw.line((11, 29, 44, 29), fill=1)
-    draw.line((123, 29, 156, 29), fill=1)
-    for index, char in enumerate("ULTIMAS"):
-        offset = (ord(char) - 32) * 8
-        for y, bits in enumerate(font[offset:offset + 8]):
-            for x in range(7):
-                if bits & (1 << x):
-                    draw.point((48 + index * 11 + x, 25 + y), fill=1)
-    return bytes(sum(1 << bit for bit in range(7) if logo.getpixel((x + bit, y)))
-                 for y in range(logo.height) for x in range(0, logo.width, 7))
+def pack_header():
+    packed = bytearray()
+    with Image.open(MENU_HEADER) as header:
+        if header.mode != "1" or header.size != (280, 42):
+            raise ValueError(f"Expected a 280x42 monochrome bitmap in {MENU_HEADER}")
+        pixels = header.load()
+        for y in range(header.height):
+            row = (sum(1 << bit for bit in range(7) if pixels[x + bit, y])
+                   for x in range(0, header.width, 7))
+            # HGR monochrome leaves bit 7 free. Use it to mark blank runs.
+            for visible, group in groupby(row, key=bool):
+                run = bytes(group)
+                packed.extend(run if visible else bytes((0x80 | len(run),)))
+    return packed
 
 
 def write_menu_art(folder, ultima2_font):
-    font = load_ultima2_font(ultima2_font)
-    (folder / "menu-font.bin").write_bytes(font)
-    (folder / "menu-logo.bin").write_bytes(make_logo(font))
+    (folder / "menu-font.bin").write_bytes(load_ultima2_font(ultima2_font))
+    (folder / "menu-header.bin").write_bytes(pack_header())

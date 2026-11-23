@@ -49,36 +49,35 @@ hgr_line:
 
 hgr_frame:
     jsr hgr_clear
-    lda #<menu_logo
+    lda #<menu_header
     sta GLYPH_PTR
-    lda #>menu_logo
+    lda #>menu_header
     sta GLYPH_PTR+1
-    ldx #5
+    ldx #1
 @row:
     jsr hgr_line
-    clc
-    lda SCAN_PTR
-    adc #8
-    sta SCAN_PTR
-    bcc :+
-    inc SCAN_PTR+1
-:
-    ldy #23
-@copy:
-    lda (GLYPH_PTR),y
+    ldy #0
+@read:
+    lda (GLYPH_PTR)
+    bmi @blank
     sta (SCAN_PTR),y
-    dey
-    bpl @copy
-    ; Shift the next source row by 24 bytes.
-    clc
-    lda GLYPH_PTR
-    adc #24
-    sta GLYPH_PTR
-    bcc :+
+    iny
+    bra @advance
+@blank:
+    and #$7F                ; Skip bytes cleared by hgr_clear.
+@skip:
+    iny
+    dec a
+    bne @skip
+@advance:
+    inc GLYPH_PTR
+    bne :+
     inc GLYPH_PTR+1
 :
+    cpy #40
+    bne @read
     inx
-    cpx #41
+    cpx #43
     bne @row
     ldx #44
     jsr hgr_rule
@@ -191,4 +190,4 @@ hgr_y:    .byte TEXT_TOP
 scan_lo: scan_table <
 scan_hi: scan_table >
 menu_font: .incbin "menu-font.bin"
-menu_logo: .incbin "menu-logo.bin"
+menu_header: .incbin "menu-header.bin"
