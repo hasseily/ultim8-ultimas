@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from akalabeth import import_akalabeth
 from menu_art import write_menu_art
+from stones import write_stones
 from title import write_title_assets
 from ultima1_1981 import import_ultima1_1981
 from ultima2 import import_ultima2
@@ -89,9 +90,26 @@ def build(args, work):
     import_ultima2(ROOT / "originals/Ultima 2/Ultima II - re-release (1989)",
                    games, work, run)
 
+    run("EXTRACTFOLDER", port_image, "/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/Ultima.V",
+        games, "--quiet")
+    ultima5 = work / "UltimaV.April"
+    transfer_reader = work / "u5transfer.bin"
+    execute("ca65", "-o", work / "u5transfer.o", "src/u5_transfer.s")
+    execute("ld65", "-C", "src/u5_transfer.cfg",
+            "-o", transfer_reader, work / "u5transfer.o")
+    import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", ultima5,
+                   games / "Ultima.V", work, run, transfer_reader.read_bytes())
+    write_stones(ultima5 / "ULTIMA5", system)
+    music_player = system / "MENU.MUSIC#060C00"
+    execute("ca65", "-o", work / "music.o", "src/music.s")
+    execute("ld65", "-C", "src/music.cfg", "-o", music_player, work / "music.o")
+    (work / "music_size.inc").write_text(
+        f"MUSIC_PLAYER_BYTES = {music_player.stat().st_size}\n", encoding="ascii",
+    )
+
     launcher = system / "ULTIM8.SYSTEM#FF2000"
     write_menu_art(work, games / "PRGM/HTXT#065000")
-    execute("ca65", "-I", "src", "--bin-include-dir", work,
+    execute("ca65", "-I", "src", "-I", work, "--bin-include-dir", work,
             "-o", work / "launcher.o", "src/launcher.s")
     execute("ld65", "-C", "src/launcher.cfg", "-o", launcher, work / "launcher.o")
     write_title_assets(system)
@@ -124,9 +142,12 @@ def build(args, work):
         run("ADDFOLDER", image, volume + folder + "/", games / folder, "--quiet")
 
     for folder, loader in PORTS.items():
-        run("EXTRACTFOLDER", port_image, f"/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/{folder}",
-            games, "--quiet")
-        game = games / folder
+        if folder == "Ultima.V":
+            game = ultima5
+        else:
+            run("EXTRACTFOLDER", port_image, f"/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/{folder}",
+                games, "--quiet")
+            game = games / folder
         if folder == "Ultima.III":
             source = ROOT / "originals/Ultima 3"
             for name, label in SCENARIOS.items():
@@ -147,14 +168,6 @@ def build(args, work):
                     "-o", sector_reader, work / "u4sector.o")
             ultima4_tracks = import_ultima4(ROOT / "originals/Ultima 4/Ultima IV",
                                            game, sector_reader.read_bytes())
-        if folder == "Ultima.V":
-            game = work / "UltimaV.April"
-            transfer_reader = work / "u5transfer.bin"
-            execute("ca65", "-o", work / "u5transfer.o", "src/u5_transfer.s")
-            execute("ld65", "-C", "src/u5_transfer.cfg",
-                    "-o", transfer_reader, work / "u5transfer.o")
-            import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", game,
-                           games / folder, work, run, transfer_reader.read_bytes())
         if not list(game.glob(loader + "#FF*")):
             raise ValueError(f"Missing {loader} in {folder}")
         run("CREATEFOLDER", image, volume + folder, "--quiet")

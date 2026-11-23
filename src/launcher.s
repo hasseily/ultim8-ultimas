@@ -11,6 +11,10 @@ IOBUF    = $1800
 SHRPAGE  = $1C00
 PTR      = $06
 GAME_STAGE = $6000
+music_start = $0C00
+music_poll = $0C03
+music_stop = $0C06
+.include "music_size.inc"
 
 .import __CHAIN_LOAD__, __CHAIN_RUN__, __CHAIN_SIZE__
 .import __SPLASH_LOAD__, __SPLASH_RUN__, __SPLASH_SIZE__
@@ -22,8 +26,6 @@ start:
     txs
     bit $C082               ; Read the monitor ROM.
     jsr setup_video
-    jsr hgr_clear
-    jsr show_hgr
     lda #<__SPLASH_LOAD__
     sta PTR
     lda #>__SPLASH_LOAD__
@@ -35,7 +37,11 @@ start:
     ldx #>__SPLASH_SIZE__
     lda #<__SPLASH_SIZE__
     jsr install_code
+    jsr load_music_player
+    jsr hgr_clear
+    jsr show_hgr
     jsr splash
+    jsr music_start
 main:
     lda #<main_menu
     ldx #>main_menu
@@ -182,6 +188,7 @@ text_mode:
     jmp HOME
 
 key:
+    jsr music_poll
     lda KBD
     bpl key
     bit KBDSTRB
@@ -206,6 +213,7 @@ launch:
     iny
     dex
     bpl @path
+    jsr music_stop
     ; CHAIN must survive overwriting this system program at $2000.
     lda #<__CHAIN_LOAD__
     sta PTR
@@ -358,6 +366,7 @@ chain:
     .byte $CC
     .word chain_close
 chain_failed:
+    jsr music_start
     lda #<chain_error
     ldx #>chain_error
     jsr screen

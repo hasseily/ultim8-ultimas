@@ -129,9 +129,47 @@ splash_close:
     .word shr_close
     rts
 
+load_music_player:
+    jsr mute_music_calls
+    lda #<music_player_path
+    ldx #>music_player_path
+    jsr splash_open
+    bcs @done
+    lda shr_ref
+    sta music_player_ref
+    jsr MLI
+    .byte $CA
+    .word music_player_read
+    php
+    jsr splash_close
+    plp
+    bcs mute_music_calls
+    lda music_player_actual
+    cmp #<MUSIC_PLAYER_BYTES
+    bne mute_music_calls
+    lda music_player_actual+1
+    cmp #>MUSIC_PLAYER_BYTES
+    bne mute_music_calls
+@done:
+    rts
+mute_music_calls:
+    lda #$60                    ; Safe entries if MENU.MUSIC cannot load.
+    sta music_start
+    sta music_poll
+    sta music_stop
+    rts
+music_player_path: .byte 14, "/U8/MENU.MUSIC"
+music_player_read: .byte 4
+music_player_ref: .byte 0
+    .word music_start, MUSIC_PLAYER_BYTES
+music_player_actual: .word 0
+
 splash_key:
+    jsr music_start
+@wait:
+    jsr music_poll
     bit KBD
-    bpl splash_key
+    bpl @wait
     bit KBDSTRB
     rts
 

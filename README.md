@@ -22,6 +22,10 @@ reads their bitmap font from the 1989 Ultima II program disk in
 `originals/`. A few punctuation glyphs come from Appletini Demos to fill
 positions the game uses for symbols.
 
+When the launcher detects a stereo Mockingboard, it loops “Stones” from
+the April 1988 Ultima V disks on the title screen and menus. Playback
+stops when you launch a game.
+
 ## Editions
 
 | Edition | Data in the HDV |
@@ -66,7 +70,9 @@ the selected save file on the HDV.
 
 ## Build the HDV
 
-Install Python 3.11 or later, Pillow 10.1 or later, cc65, and Cadius 1.4.5.
+Install Python 3.11 or later, Pillow 10.1 or later, py65 1.2.0, cc65,
+and Cadius 1.4.5. The build runs Ultima V’s original music driver in py65
+to extract “Stones” from the supplied disks.
 Put `ca65`, `ld65`, and `cadius` on PATH or pass the path to Cadius with
 `--cadius`.
 

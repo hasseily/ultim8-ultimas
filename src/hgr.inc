@@ -33,6 +33,7 @@ hgr_clear:
     sta (SCAN_PTR),y
     iny
     bne @clear
+    jsr music_poll
     inc SCAN_PTR+1
     ldx SCAN_PTR+1
     cpx #>(HGR_PAGE+$2000)
@@ -55,6 +56,7 @@ hgr_frame:
     sta GLYPH_PTR+1
     ldx #1
 @row:
+    jsr music_poll
     jsr hgr_line
     ldy #0
 @read:
@@ -111,6 +113,7 @@ print:
     stx PTR+1
     ldy #0
 @char:
+    jsr music_poll
     lda (PTR),y
     beq @done
     jsr hgr_char
