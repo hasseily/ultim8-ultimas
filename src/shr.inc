@@ -157,6 +157,11 @@ mute_music_calls:
     sta music_start
     sta music_poll
     sta music_stop
+    sta music_select+2
+    lda #$A9                    ; LDA #2 / RTS: song unavailable.
+    sta music_select
+    lda #2
+    sta music_select+1
     rts
 music_player_path: .byte 14, "/U8/MENU.MUSIC"
 music_player_read: .byte 4

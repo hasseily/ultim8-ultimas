@@ -9,6 +9,18 @@ variable = $18
 descriptor = $1A
 
 editor_entry:
+    ldy #0
+@game:
+    lda #<editors_menu
+    ldx #>editors_menu
+    jsr choose_menu
+    cmp #$1B
+    beq editor_done
+    phx
+    jsr editor_game
+    ply
+    bra @game
+editor_game:
     sta edit_game
 editor_edition:
     lda edit_game
@@ -17,15 +29,15 @@ editor_edition:
     bcs @later
     cmp #'1'
     bne @ultima2
-    lda #<menu1
-    ldx #>menu1
+    lda #<editor_menu1
+    ldx #>editor_menu1
     jsr editor_choose
     beq editor_done
     txa
     bra editor_open_set
 @ultima2:
-    lda #<menu2
-    ldx #>menu2
+    lda #<editor_menu2
+    ldx #>editor_menu2
     jsr editor_choose
     beq editor_done
     txa
@@ -33,8 +45,8 @@ editor_edition:
     adc #((ultima2_sets-save_sets)/8)
     bra editor_open_set
 @ultima3:
-    lda #<menu3
-    ldx #>menu3
+    lda #<editor_menu3
+    ldx #>editor_menu3
     jsr editor_choose
     beq editor_done
     txa
@@ -695,11 +707,11 @@ old_field: .res 5, 0
 new_field: .res 5, 0
 digit_count: .byte 0
 
-pick_member: .asciiz "Select a character"
+pick_member: .asciiz "Party Editor - Select a character"
 pick_supplies: .byte "S  Party supplies", 13, 0
-character_header: .asciiz "Character  "
-supplies_header: .asciiz "Party supplies"
-value_header: .byte "Edit attribute", 13, 13, 0
+character_header: .asciiz "Party Editor - "
+supplies_header: .asciiz "Party Editor - Party supplies"
+value_header: .byte "Party Editor - Edit attribute", 13, 13, 0
 slot_rows: .byte 70, 79, 88, 97, 106, 115, 124, 133, 142, 151
 field_keys: .byte "123456789ABC"
 escape_line: .asciiz "Esc  Back"
@@ -712,5 +724,20 @@ empty_member: .byte "No character in this slot.", 13, "Create and save one in th
 read_problem: .byte "Save missing or invalid.", 13, "Press any key.", 0
 write_problem: .byte "Save could not be written.", 13, "Press any key.", 0
 range_problem: .byte "Value is out of range.", 13, "Press any key.", 0
+
+menu editors_menu, heading_editors, editor_games, 5, 76
+editor_games:
+    item '1', heading1, TALL_ROW
+    item '2', heading2, TALL_ROW
+    item '3', name3
+    item '4', name4
+    item '5', name5
+
+editor_heading1: .asciiz "Ultima I Party Editor"
+editor_heading2: .asciiz "Ultima II Party Editor"
+editor_heading3: .asciiz "Ultima III Party Editor"
+menu editor_menu1, editor_heading1, items1, 2, 76
+menu editor_menu2, editor_heading2, items2, 3, 76
+menu editor_menu3, editor_heading3, items3, 5, 76
 
 .include "editor_formats.inc"

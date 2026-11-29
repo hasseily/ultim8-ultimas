@@ -48,7 +48,7 @@ choose_menu:
     lda #<main_controls
     ldx #>main_controls
     jsr print
-    lda #33
+    lda #31
     sta hgr_col
     lda #<main_version
     ldx #>main_version
@@ -198,7 +198,7 @@ menu_count: .byte 0
 menu_first_row: .byte 0
 
 main_controls: .asciiz "Arrows Move   Return Select"
-main_version: .asciiz "v1.0"
+main_version: .asciiz "v1.0.1"
 sub_controls: .asciiz "Arrows Move   Return Select   Esc Back"
 blank_heading: .byte 0
 heading1: .byte "Ultima I:", 13, "The First Age of Darkness", 0
@@ -206,6 +206,8 @@ heading2: .byte "Ultima II:", 13, "Revenge of the Enchantress", 0
 heading3: .asciiz "Ultima III"
 heading5: .asciiz "Ultima V (12-Apr-1988)"
 heading_extras: .asciiz "Extras"
+heading_editors: .asciiz "Party Editors"
+heading_music: .asciiz "Ultima Music"
 
 .macro menu label, heading, items, count, first_row
     .assert count <= MENU_MAX_ROWS, error, "Too many menu rows"
@@ -219,7 +221,7 @@ menu menu1, heading1, items1, 2, 76
 menu menu2, heading2, items2, 3, 76
 menu menu3, heading3, items3, 5, 76
 menu menu5, heading5, items5, 1, 76
-menu extras_menu, heading_extras, extras_items, 5, 76
+menu extras_menu, heading_extras, extras_items, 2, 76
 
 .macro item shortcut, label, height
     .byte shortcut
@@ -256,11 +258,8 @@ items3:
 items5:
     item '1', name5_edition
 extras_items:
-    item '1', heading1, TALL_ROW
-    item '2', heading2, TALL_ROW
-    item '3', heading3
-    item '4', name4
-    item '5', name5
+    item 'P', heading_editors
+    item 'M', heading_music
 
 name0: .asciiz "Akalabeth"
 name3: .asciiz "Ultima III: Exodus"

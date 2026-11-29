@@ -4,9 +4,17 @@ One bootable ProDOS HDV for the 8-bit Apple II Ultima games. Use an enhanced
 Apple //e with at least 128 KB of RAM and a writable ProDOS block device.
 The launcher also supports the Apple IIgs.
 
+## Download version 1.0.1
+
+[Download the ZIP](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.1/U8Ultima-1.0.1.zip) · [Download the HDV](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.1/U8Ultima-1.0.1.hdv) · [Release notes and SHA-256 checksums](https://github.com/hasseily/ultim8-ultimas/releases/tag/1.0.1)
+
+The ZIP contains the same bootable HDV as the direct download. Extract it
+before use. Keep any HDV that contains your saved games and mount the new
+image as a separate disk.
+
 ## Start the archive
 
-Boot [U8Ultima-1.0.hdv](releases/U8Ultima-1.0.hdv) as a hard disk. Press any
+Boot `U8Ultima-1.0.1.hdv` as a writable hard disk. Press any
 key at the title screen to continue to the High Resolution (HGR) launcher.
 Use the arrow keys to move and Return to select. The numbered shortcuts
 open games or editions directly. Press X for Extras, C for Credits, or
@@ -51,15 +59,20 @@ writes its player save in the game's HDV directory.
 Each Ultimore scenario shows its name at the Ultima III opening prompt and
 in the options menu. Select **Journey onward** to play the selected scenario.
 
-Use **Initiate new game** in Ultima IV to replace the saved party supplied on
-the Britannia source disk. In Ultima V, **Create New Character** sets up a new
+In Ultima IV, **Journey Onward** resumes Sir Rambo and the same companions
+in both releases. The party starts at (136, 158) in 1.0.1, the position on
+the supplied Britannia disk. In 1.0 it starts at (145, 145). Choose
+**Initiate new game** to replace the bundled party with your own.
+
+In Ultima V, **Create New Character** sets up a new
 party. Choose **Transfer from Ultima IV** to start a new Ultima V party using
 the lead character from the Ultima IV Britannia save on the HDV. Follow the
 game's prompts to convert the character.
 
 ## Edit a save
 
-Open Extras, select Ultima I through V, and choose the edition when prompted.
+Press **X** for Extras and **P** for Party Editors. Select Ultima I through V
+and choose the edition when prompted.
 Create and save a character in the game first if the slot is empty. Ultima III
 and all four Ultimore scenarios let you edit the active party or the roster.
 The roster supplies characters when you form a new party. In Ultima IV and V,
@@ -70,11 +83,42 @@ Press Return to accept the value, then S to save it or Esc to cancel. Each save
 changes the selected field in that edition's save file. The original Apple II
 Akalabeth has no character save.
 
+## Play Ultima music
+
+Press **X** for Extras and **M** for Ultima Music. Choose a game and a song.
+The jukebox has 53 entries. Ultima III supplies 10, Ultima IV supplies 13,
+and Ultima V supplies 15 in each of its two sound-card arrangements.
+Use **N** and **P** to change pages when those options appear. Each selection
+loops. Press any key to browse while it plays. **Esc** from the game list
+returns to Extras and restores “Stones.”
+
+| Game | Selections |
+| --- | --- |
+| Ultima III | Wanderer, Towne, Lord British's Castle, Dungeons, Combat, Shopping, Exodus' Castle, Rule Britannia, Alive, Ambrosia |
+| Ultima IV | Wanderer, Towne, Castle, Dungeon, Combat, Shrines, Shopping, Rule Britannia, Fanfare of Lord British, and four short cues from the Rule Britannia music bank |
+| Ultima V | Ultima Theme, Britannic Lands, Cap'n Johne's Hornpipe, Engagement and Melee, Stones, Greyson's Tale, Fanfare for the Virtuous, The Missing Monarch, Villager's Tarantella, Halls of Doom, Worlds Below, Lord Blackthorn, Dream of Lady Nan, Joyous Reunion, Rule Britannia |
+
+Ultima III plays its original three voices through both speakers. Ultima IV
+uses the stereo Mockingboard score. **British Fragment 1–4** are the four
+short cues selected by **B**, then **2–5**, on the original game's title
+screen. The Ultimore scenarios share the Ultima III
+music. We found no separate sound-card score in the supplied 8-bit
+Akalabeth, Ultima I, or Ultima II editions.
+
+Ultima V has two entries. **Ultima V (Mockingboard)** plays all 15 selections
+on a stereo Mockingboard or a Phasor in compatibility mode. **Ultima V
+(Phasor)** plays the same selections using the original driver's native
+four-chip arrangements. Try **Ultima Theme** to hear eight simultaneous
+voices, or **Lord Blackthorn** to hear seven. The player detects the card
+and selects native mode when you play a Phasor arrangement.
+
 ## Build the HDV
 
 Install Python 3.11 or later, Pillow 10.1 or later, py65 1.2.0, cc65,
-and Cadius 1.4.5. The build runs Ultima V’s original music driver in py65
-to extract “Stones” from the supplied disks.
+and Cadius 1.4.5. The build runs the Ultima III, IV, and V music drivers
+in py65. It records the sound-chip register writes and timer periods for
+the launcher. Ultima III uses the driver in the supplied ProDOS port.
+Ultima IV and V use the drivers and scores from the original program disks.
 Put `ca65`, `ld65`, and `cadius` on PATH or pass the path to Cadius with
 `--cadius`.
 
@@ -93,6 +137,19 @@ Use `--output` to build another copy. The builder requires `--replace`
 before it overwrites an existing image and the saves in it.
 
 ## Verification
+
+For 1.0.1, playback tests ran all 53 jukebox entries through a complete
+loop in a 65C02 simulation. The sound-chip writes and timer settings
+matched the streams on the release disk. An enhanced //e in GSSquared
+booted the HDV, opened a party editor, played music from each game, and
+returned to the launcher theme. A separate GSSquared Phasor test traced
+volume writes to all four chips during “Greyson's Tale” and verified the
+return to Mockingboard mode on exit. Physical-card testing of the 1.0.1
+jukebox is still pending.
+
+The 1.0.1 image starts with the original Ultima IV Britannia save. Its
+`LIST`, `PRTY`, and `ROST` files differ from the save shipped in 1.0.
+The other 1,279 files in the game directories match the 1.0 release.
 
 The 8 MiB HDV passes Cadius volume checks. Tests in GSSquared used an enhanced
 //e with the HDV mounted as the only disk. Ultima I (1981) created a
@@ -121,6 +178,8 @@ and shared party supplies in Ultima IV and V.
 ## Credits
 
 - **Richard Garriott and Origin Systems** for Ultima.
+- **Ken Arnold** for the Ultima scores and **David Watson (Iolo) and
+  Kathleen Jones (Gwenno)** for “Stones.”
 - **4AM** for disk preservation, Passport, and the Total Replay examples.
 - **qkumba** for the ProDOS conversions and the Appletini detection example.
 - **Alex Lee** for preserving and documenting the ProDOS ports in 8-bit Games.

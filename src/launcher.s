@@ -14,6 +14,7 @@ GAME_STAGE = $6000
 music_start = $0C00
 music_poll = $0C03
 music_stop = $0C06
+music_select = $0C09
 .include "music_size.inc"
 
 .import __CHAIN_LOAD__, __CHAIN_RUN__, __CHAIN_SIZE__
@@ -157,43 +158,50 @@ choose_ultima3:
     rts
 
 extras:
+    ldy #0
+@choose:
     lda #<extras_menu
     ldx #>extras_menu
-    ldy #0
     jsr choose_menu
     cmp #$1B
     jeq main
-    pha
-    jsr load_save_editor
-    pla
+    stx extras_selection
+    jsr load_extras
     bcs @unavailable
+    lda extras_selection
+    bne @music
     jsr editor_entry
-    bra extras
+    bra @back
+@music:
+    jsr ultima_music
+@back:
+    ldy extras_selection
+    bra @choose
 @unavailable:
-    lda #<editor_unavailable
-    ldx #>editor_unavailable
+    lda #<extras_unavailable
+    ldx #>extras_unavailable
     jsr screen
     jsr key
-    bra extras
+    bra @back
 
-load_save_editor:
-    lda #<editor_file
-    ldx #>editor_file
+load_extras:
+    lda #<extras_file
+    ldx #>extras_file
     jsr splash_open
     bcs @done
     lda shr_ref
-    sta editor_load+1
+    sta extras_load+1
     jsr MLI
     .byte $CA
-    .word editor_load
+    .word extras_load
     php
     jsr splash_close
     plp
     bcs @done
-    lda editor_loaded
+    lda extras_loaded
     cmp #<__EDITOR_SIZE__
     bne @short
-    lda editor_loaded+1
+    lda extras_loaded+1
     cmp #>__EDITOR_SIZE__
     bne @short
     clc
@@ -203,11 +211,12 @@ load_save_editor:
     sec
     rts
 
-editor_load: .byte 4, 0
-    .word editor_entry, __EDITOR_SIZE__
-editor_loaded: .word 0
-editor_file: .byte 15, "/U8/SAVE.EDITOR"
-editor_unavailable: .byte "Save editor unavailable.", 13, "Press any key.", 0
+extras_selection: .byte 0
+extras_load: .byte 4, 0
+    .word extras_overlay, __EDITOR_SIZE__
+extras_loaded: .word 0
+extras_file: .byte 10, "/U8/EXTRAS"
+extras_unavailable: .byte "Could not load Extras.", 13, "Press any key.", 0
 credits:
     lda #<credits_text
     ldx #>credits_text
@@ -451,4 +460,6 @@ chain_close_ref:
 .include "shr.inc"
 
 .segment "EDITOR"
+extras_overlay:
 .include "editor.inc"
+.include "jukebox.inc"

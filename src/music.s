@@ -9,34 +9,68 @@ MB = $0E
     jmp music_start             ; $0C00
     jmp music_poll              ; $0C03
     jmp music_stop              ; $0C06
+    jmp music_select            ; $0C09: A/X = Pascal path, Y = Phasor flag.
 
 music_start:
     lda music_state
     bne @done
-    dec music_state             ; A failed probe or load stays quiet.
+    lda #<stones_path
+    ldx #>stones_path
+    ldy #0
+    bra music_select
+@done:
+    rts
+
+music_select:
+    sta music_path
+    stx music_path+1
+    sty requested_native
+    jsr music_stop              ; Close the previous song before opening another.
     jsr find_mockingboard
-    bcs @done
-    jsr load_stones
-    bcs @done
+    bcc @found
+    lda requested_native
+    beq @no_card
+    lda #3                      ; This arrangement requires a native Phasor.
+    rts
+@no_card:
+    lda #1
+    rts
+@found:
+    jsr load_song
+    bcc @loaded
+    lda #2
+    rts
+@loaded:
     jsr music_external_rom
-    stz MB
     lda music_card
     sta MB+1
+    stz MB
+    ldx #$80
+    lda #7
+    ldy requested_native
+    beq @setup
+    jsr phasor_native
+    lda #$10                    ; Native VIA-A at $Cn10, VIA-B at $Cn80.
+    sta MB
+    ldx #$70
+    lda #$1F                    ; Both active-low chip selects are outputs.
+@setup:
+    stx right_offset+1
+    pha
     ldy #3
     lda #$FF
     sta (MB),y
     ldy #$83
     sta (MB),y
-    lda #7
+    pla
     ldy #2
     sta (MB),y
     ldy #$82
     sta (MB),y
-    stz MB
     ldy #0
-    tya                         ; Assert reset on both AY chips.
+    tya                         ; Reset all PSGs. In native mode $Cn90
     sta (MB),y
-    ldy #$80
+    ldy #$80                    ; addresses both VIAs for identical writes.
     sta (MB),y
     lda #4
     sta (MB),y
@@ -53,9 +87,16 @@ music_start:
     lda #1
     sta music_state
     jsr music_byte
-    bne music_stop             ; First packet must start immediately.
-    jmp music_packet
-@done:
+    bne @invalid               ; First packet must start immediately.
+    jsr music_packet
+    lda music_state
+    beq @file_error
+    lda #0
+    rts
+@invalid:
+    jsr music_stop
+@file_error:
+    lda #2
     rts
 
 music_poll:
@@ -88,29 +129,27 @@ music_stop:
     cmp #1
     bne @done
     stz music_state
-    ldx #10
-@mute:
+    ldy #0                      ; Reset all voices before restoring card mode.
     lda #0
-    jsr music_write
-    txa
-    ora #$10
-    tax
-    lda #0
-    jsr music_write
-    txa
-    and #$0F
-    tax
-    dex
-    cpx #7
-    bne @mute
+    sta (MB),y
+    ldy #$80
+    sta (MB),y
+    lda #4
+    sta (MB),y
+    ldy #0
+    sta (MB),y
     ldy #11
     lda music_acr
     sta (MB),y
     ldy #13
     lda #$40
     sta (MB),y
+    lda MB
+    beq :+
+    jsr phasor_compat
+:
     jsr music_restore_rom
-    jmp close_stones
+    jmp close_song
 @done:
     rts
 
@@ -120,8 +159,6 @@ music_packet:
     jsr music_byte
     pha
     and #$7F
-    cmp #23
-    bcs @bad_count
     sta music_count
     pla
     bpl @write
@@ -135,7 +172,7 @@ music_packet:
     lda music_count
     beq @schedule
     jsr music_byte
-    cmp #$20
+    cmp #$40
     bcs @abort
     tax
     jsr music_byte
@@ -146,7 +183,7 @@ music_packet:
     jsr music_byte
     cmp #$FE
     bne @end_marker
-    jsr read_stones
+    jsr read_song
     bcs @abort
     jsr music_byte
 @end_marker:
@@ -156,7 +193,7 @@ music_packet:
     .byte $CE                   ; Rewind to the first block.
     .word music_mark
     bcs @abort
-    jsr read_stones
+    jsr read_song
     bcs @abort
     jsr music_byte
     bne @abort
@@ -165,8 +202,6 @@ music_packet:
     beq @abort
     sta music_wait
     rts
-@bad_count:
-    pla
 @abort:
     jmp music_stop
 
@@ -185,31 +220,43 @@ music_fetch:
     cmp #0                     ; Return Z for the byte, even at a page boundary.
     rts
 
-; X selects AY register 0-15 and bit 4 selects the second chip. A is data.
+; Bit 4 routes to the right VIA, bit 5 to its secondary PSG.
 music_write:
     pha
     txa
+    and #$20
+    beq @primary
+    lda #$14                    ; Phasor secondary selected, bus idle.
+    bra @select
+@primary:
+    lda #$0C                    ; Mockingboard ignores the chip-select bits.
+@select:
+    sta ay_idle
+    ldy #0
+    txa
     and #$10
-    asl a
-    asl a
-    asl a
-    tay
+    beq :+
+right_offset:
+    ldy #$80
+:
     iny
     txa
     and #$0F
     sta (MB),y
     dey
-    lda #7
+    lda ay_idle
+    ora #3
     sta (MB),y                 ; Latch register address.
-    lda #4
+    lda ay_idle
     sta (MB),y
     iny
     pla
     sta (MB),y
     dey
-    lda #6
+    lda ay_idle
+    ora #2
     sta (MB),y                 ; Write register data.
-    lda #4
+    lda ay_idle
     sta (MB),y
     rts
 
@@ -229,6 +276,10 @@ find_mockingboard:
     bcs @next
     ldy #$84
     jsr music_counter
+    bcs @next
+    lda requested_native
+    beq @next                   ; Carry is clear from music_counter.
+    jsr probe_phasor
 @next:
     plx
     bcc @found
@@ -239,6 +290,58 @@ find_mockingboard:
     sta music_card
 @absent:
     jmp music_restore_rom       ; Both paths preserve the probe's carry.
+
+; Touch the mode switch only after detecting two VIAs in this slot.
+; In native mode a store to $Cn96 writes the T1 latch on BOTH VIAs.
+; On a Mockingboard it writes at most VIA-B. Restore both latch bytes.
+probe_phasor:
+    jsr phasor_native
+    ldy #$86
+    lda (MB),y
+    pha
+    ldy #$16
+    lda (MB),y
+    pha
+    eor #$FF
+    ldy #$96
+    sta (MB),y
+    ldy #$16
+    cmp (MB),y
+    beq :+
+    sec
+    bra @restore
+:
+    clc
+@restore:
+    pla
+    sta (MB),y
+    pla
+    ldy #$86
+    sta (MB),y
+    jmp phasor_compat
+
+phasor_native:
+    lda MB+1
+    asl
+    asl
+    asl
+    asl
+    tax
+    lda $C08D,x                 ; Clear the latch and select mode 5.
+    rts
+phasor_compat:
+    ; X still holds the slot offset after probe_phasor, but a song may
+    ; have changed it by the time music_stop restores mode 0.
+    php
+    lda MB+1
+    asl
+    asl
+    asl
+    asl
+    tax
+    lda $C088,x
+    plp
+    rts
 
 music_counter:
     ldx #6
@@ -279,7 +382,7 @@ music_restore_rom:
 :
     rts
 
-load_stones:
+load_song:
     jsr MLI
     .byte $C8
     .word music_open
@@ -288,14 +391,14 @@ load_stones:
     sta music_read_ref
     sta music_mark_ref
     sta music_close_ref
-    jsr read_stones
+    jsr read_song
     bcc @done
-    jsr close_stones
+    jsr close_song
     sec
 @done:
     rts
 
-read_stones:
+read_song:
     jsr MLI
     .byte $CA
     .word music_read
@@ -315,7 +418,7 @@ read_stones:
     sec
     rts
 
-close_stones:
+close_song:
     jsr MLI
     .byte $CC
     .word music_close
@@ -329,9 +432,12 @@ music_intcx: .byte 0
 music_slot3: .byte 0
 music_wait: .byte 0
 music_count: .byte 0
-music_path: .byte 10, "/U8/STONES"
+requested_native: .byte 0
+ay_idle: .byte 0
+stones_path: .byte 17, "/U8/JUKEBOX/U5.05"
 music_open: .byte 3
-    .word music_path, IOBUF
+music_path: .word stones_path
+    .word IOBUF
 music_ref: .byte 0
 music_read: .byte 4
 music_read_ref: .byte 0

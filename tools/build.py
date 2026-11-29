@@ -11,7 +11,9 @@ from zipfile import ZipFile
 
 from akalabeth import import_akalabeth
 from menu_art import write_menu_art
-from stones import write_stones
+from music_u3 import write_u3_music
+from music_u4 import write_u4_music
+from music_u5 import write_u5_music
 from title import write_title_assets
 from ultima1_1981 import import_ultima1_1981
 from ultima1_1986 import use_local_player_save
@@ -60,6 +62,22 @@ def cadius_extract(cadius, disk, path, folder):
     return matches[0].read_bytes()
 
 
+def write_jukebox_index(path, groups):
+    """Each game has a track count, a table of title/path pairs and a heading."""
+    lines = [f"jukebox_game_count = {len(groups)}", "jukebox_games:"]
+    for game, (_, tracks, native) in enumerate(groups):
+        lines += [f"    .byte {len(tracks)}", f"    .word tracks_{game}, game_{game}"]
+        lines.append(f"    .byte {int(native)}")
+    for game, (name, tracks, _) in enumerate(groups):
+        lines += [f'game_{game}: .asciiz "{name}"', f"tracks_{game}:"]
+        for song in range(len(tracks)):
+            lines.append(f"    .word title_{game}_{song}, path_{game}_{song}")
+        for song, (title, basename) in enumerate(tracks):
+            lines += [f'title_{game}_{song}: .asciiz "{title}"',
+                      f'pathname path_{game}_{song}, "/U8/JUKEBOX/{basename}"']
+    path.write_text("\n".join(lines) + "\n", encoding="ascii")
+
+
 def build(args, work):
     def run(*values):
         return execute(args.cadius, *values)
@@ -100,7 +118,18 @@ def build(args, work):
             "-o", transfer_reader, work / "u5transfer.o")
     import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", ultima5,
                    games / "Ultima.V", work, run, transfer_reader.read_bytes())
-    write_stones(ultima5 / "ULTIMA5", system)
+    run("EXTRACTFOLDER", port_image, "/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/Ultima.III",
+        games, "--quiet")
+    jukebox = work / "Jukebox"
+    jukebox.mkdir()
+    u5_stereo, u5_phasor = write_u5_music(ultima5 / "ULTIMA5", jukebox)
+    groups = [
+        ("Ultima III", write_u3_music(games / "Ultima.III", jukebox), False),
+        ("Ultima IV", write_u4_music(ROOT / "originals/Ultima 4/Ultima IV", jukebox), False),
+        ("Ultima V (Mockingboard)", u5_stereo, False),
+        ("Ultima V (Phasor)", u5_phasor, True),
+    ]
+    write_jukebox_index(work / "jukebox_tracks.inc", groups)
     music_player = system / "MENU.MUSIC#060C00"
     execute("ca65", "-o", work / "music.o", "src/music.s")
     execute("ld65", "-C", "src/music.cfg", "-o", music_player, work / "music.o")
@@ -121,9 +150,11 @@ def build(args, work):
     ) if label == ".__EDITOR_SIZE__")
     code = linked.read_bytes()
     launcher.write_bytes(code[:-editor_size])
-    (system / "SAVE.EDITOR#066000").write_bytes(code[-editor_size:])
+    (system / "EXTRAS#066000").write_bytes(code[-editor_size:])
     write_title_assets(system)
     run("ADDFOLDER", image, volume, system, "--quiet")
+    run("CREATEFOLDER", image, volume + "JUKEBOX", "--quiet")
+    run("ADDFOLDER", image, volume + "JUKEBOX/", jukebox, "--quiet")
 
     akalabeth = games / "Akalabeth"
     import_akalabeth(ROOT / "originals/Ultima 0 - Akalabeth/akalabeth/game.dsk",
@@ -155,6 +186,8 @@ def build(args, work):
         roster_staged = False
         if folder == "Ultima.V":
             game = ultima5
+        elif folder == "Ultima.III":
+            game = games / folder
         else:
             run("EXTRACTFOLDER", port_image, f"/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/{folder}",
                 games, "--quiet")

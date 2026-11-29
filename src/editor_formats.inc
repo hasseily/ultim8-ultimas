@@ -409,7 +409,7 @@ basic_food: .word 0
 ; Save tables follow the order of the launcher edition menus.
 u3_active: .asciiz "Active party"
 u3_roster: .asciiz "Character roster"
-menu u3_edit_types, heading3, u3_edit_items, 2, 76
+menu u3_edit_types, editor_heading3, u3_edit_items, 2, 76
 u3_edit_items:
     item 'P', u3_active
     item 'R', u3_roster
