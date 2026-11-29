@@ -10,6 +10,7 @@ import tempfile
 from zipfile import ZipFile
 
 from akalabeth import import_akalabeth
+from import_saves import verify_import_layout, write_import_manifest
 from menu_art import write_menu_art
 from music_u3 import write_u3_music
 from music_u4 import write_u4_music
@@ -130,6 +131,7 @@ def build(args, work):
         ("Ultima V (Phasor)", u5_phasor, True),
     ]
     write_jukebox_index(work / "jukebox_tracks.inc", groups)
+    write_import_manifest(work / "import_manifest.inc")
     music_player = system / "MENU.MUSIC#060C00"
     execute("ca65", "-o", work / "music.o", "src/music.s")
     execute("ld65", "-C", "src/music.cfg", "-o", music_player, work / "music.o")
@@ -145,12 +147,18 @@ def build(args, work):
     launcher_labels = work / "launcher.labels"
     execute("ld65", "-C", "src/launcher.cfg", "-o", linked,
             "-Ln", launcher_labels, work / "launcher.o")
-    editor_size = next(int(address, 16) for _, address, label in map(
+    sizes = {label: int(address, 16) for _, address, label in map(
         str.split, launcher_labels.read_text().splitlines()
-    ) if label == ".__EDITOR_SIZE__")
+    )}
+    importer_size = sizes[".__IMPORTER_SIZE__"]
+    editor_size = sizes[".__EDITOR_SIZE__"]
     code = linked.read_bytes()
-    launcher.write_bytes(code[:-editor_size])
-    (system / "EXTRAS#066000").write_bytes(code[-editor_size:])
+    editor_end = len(code) - importer_size
+    editor_start = editor_end - editor_size
+    launcher.write_bytes(code[:editor_start])
+    (system / "EXTRAS#066000").write_bytes(code[editor_start:editor_end])
+    (system / "IMPORT#066000").write_bytes(code[editor_end:])
+    (system / "IMPORT.STATE#060000").write_bytes(bytes(512))
     write_title_assets(system)
     run("ADDFOLDER", image, volume, system, "--quiet")
     run("CREATEFOLDER", image, volume + "JUKEBOX", "--quiet")
@@ -227,6 +235,7 @@ def build(args, work):
         if folder == "Ultima.IV":
             finish_tracks(image, ultima4_tracks)
 
+    verify_import_layout(image)
     print(run("CHECKVOLUME", image))
     image.replace(args.output)
 

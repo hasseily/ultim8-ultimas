@@ -4,17 +4,18 @@ One bootable ProDOS HDV for the 8-bit Apple II Ultima games. Use an enhanced
 Apple //e with at least 128 KB of RAM and a writable ProDOS block device.
 The launcher also supports the Apple IIgs.
 
-## Download version 1.0.1
+## Download version 1.0.2
 
-[Download the ZIP](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.1/U8Ultima-1.0.1.zip) · [Download the HDV](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.1/U8Ultima-1.0.1.hdv) · [Release notes and SHA-256 checksums](https://github.com/hasseily/ultim8-ultimas/releases/tag/1.0.1)
+[Download the ZIP](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.2/U8Ultima-1.0.2.zip) · [Download the HDV](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.2/U8Ultima-1.0.2.hdv) · [Release notes and SHA-256 checksums](https://github.com/hasseily/ultim8-ultimas/releases/tag/1.0.2)
 
 The ZIP contains the same bootable HDV as the direct download. Extract it
-before use. Keep any HDV that contains your saved games and mount the new
-image as a separate disk.
+before use. If you have saved games on an older Ultim8 HDV, keep that
+image. Boot the new HDV and use **Extras → Import Saved Games** to bring
+your progress forward. [Import instructions](#import-saved-games)
 
 ## Start the archive
 
-Boot `U8Ultima-1.0.1.hdv` as a writable hard disk. Press any
+Boot the Ultim8 HDV as a writable hard disk. Press any
 key at the title screen to continue to the High Resolution (HGR) launcher.
 Use the arrow keys to move and Return to select. The numbered shortcuts
 open games or editions directly. Press X for Extras, C for Credits, or
@@ -59,9 +60,9 @@ writes its player save in the game's HDV directory.
 Each Ultimore scenario shows its name at the Ultima III opening prompt and
 in the options menu. Select **Journey onward** to play the selected scenario.
 
-In Ultima IV, **Journey Onward** resumes Sir Rambo and the same companions
-in both releases. The party starts at (136, 158) in 1.0.1, the position on
-the supplied Britannia disk. In 1.0 it starts at (145, 145). Choose
+In Ultima IV, **Journey Onward** resumes Sir Rambo and his companions. The
+bundled party starts at (136, 158) in versions 1.0.1 and 1.0.2, the position
+on the supplied Britannia disk. In 1.0 it starts at (145, 145). Choose
 **Initiate new game** to replace the bundled party with your own.
 
 In Ultima V, **Create New Character** sets up a new
@@ -82,6 +83,40 @@ Choose an attribute and enter a decimal value within the displayed range.
 Press Return to accept the value, then S to save it or Esc to cancel. Each save
 changes the selected field in that edition's save file. The original Apple II
 Akalabeth has no character save.
+
+## Import saved games
+
+Version 1.0.2 can import saves from a 1.0 or 1.0.1 Ultim8 disk. Choose one
+edition or import all 12, including the four Ultimore scenarios. Akalabeth
+has no disk save.
+
+1. Boot the new, writable Ultim8 Ultimas HDV. Mount the older Ultim8 HDV
+   in a second SmartPort drive. For example, use slot 7, drive 1 for the
+   new disk and slot 7, drive 2 for the old one. Both volumes can keep
+   the name `U8`. The source HDV can be write-protected.
+2. Press **X** for Extras and **I** for **Import Saved Games**. Press
+   **Return** to find the old disk. If the launcher finds more than one
+   source, press **N** to show the next drive and **Return** to select it.
+   If the controller only registers drives at startup, mount both HDVs and
+   reboot from the new disk.
+3. Choose **All 12 editions** or select a game and edition. Check the
+   **Read from** and **Write to** drives. Press **I** to replace the
+   selected saves on the boot disk, or **Esc** to cancel.
+4. Keep both disks mounted until **Import complete** appears. Unmount the
+   source before you resume a game so its `/U8` paths select the boot disk.
+
+Import copies the source's current saves, including a default or empty
+party if that is what the source contains. Along with characters and
+rosters, it copies world data such as the four maps in Ultima I (1981)
+and the Player and Galactic maps in Ultima II. Each Ultimore scenario
+retains its own party and map.
+
+The launcher checks and stages one edition at a time on the boot disk.
+If power is interrupted while it applies an edition, boot the new HDV
+again to finish that edition. Recovery uses the copy on the boot disk,
+so it can finish with the old disk removed. For an interrupted **All 12
+editions** import, mount the source and repeat the import to copy any
+remaining editions.
 
 ## Play Ultima music
 
@@ -138,6 +173,22 @@ before it overwrites an existing image and the saves in it.
 
 ## Verification
 
+In GSSquared on an enhanced //e, a 1.0.2 boot disk imported one edition
+and all 12 editions from a second `U8` volume. The all-editions test changed
+all 290 save files on a copy of the 1.0 source disk before import. After
+import, each destination save matched its source. The source disk checksum
+and the contents of all 1,054 other destination files stayed the same.
+With two source disks mounted, selecting the 1.0.1 disk on slot 4, drive 1
+also imported all 290 files into slot 7, drive 1.
+After importing the stock 1.0 Ultima IV save and ejecting the source,
+**Journey Onward** resumed Sir Rambo at (145, 145).
+Another test interrupted an Ultima IV import after two of its four files
+were written. A cold boot with only the destination mounted recovered the
+full save before the main menu opened. Physical SmartPort testing of the
+save importer is pending.
+Run `python -m unittest discover -s tests` for the source-reader and
+interrupted-write regression tests.
+
 For 1.0.1, playback tests ran all 53 jukebox entries through a complete
 loop in a 65C02 simulation. The sound-chip writes and timer settings
 matched the streams on the release disk. An enhanced //e in GSSquared
@@ -151,8 +202,8 @@ The 1.0.1 image starts with the original Ultima IV Britannia save. Its
 `LIST`, `PRTY`, and `ROST` files differ from the save shipped in 1.0.
 The other 1,279 files in the game directories match the 1.0 release.
 
-The 8 MiB HDV passes Cadius volume checks. Tests in GSSquared used an enhanced
-//e with the HDV mounted as the only disk. Ultima I (1981) created a
+The 8 MiB HDV passes Cadius volume checks. Game tests in GSSquared used
+an enhanced //e with the HDV mounted as the only disk. Ultima I (1981) created a
 character, entered the outdoor map, saved and reloaded after a reboot.
 An in-game position set with the debugger also verified the Montor city
 overlay. Ultima II revision 3 and Beastie DHGR created characters, reached

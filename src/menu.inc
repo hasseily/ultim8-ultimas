@@ -198,7 +198,7 @@ menu_count: .byte 0
 menu_first_row: .byte 0
 
 main_controls: .asciiz "Arrows Move   Return Select"
-main_version: .asciiz "v1.0.1"
+main_version: .asciiz "v1.0.2"
 sub_controls: .asciiz "Arrows Move   Return Select   Esc Back"
 blank_heading: .byte 0
 heading1: .byte "Ultima I:", 13, "The First Age of Darkness", 0
@@ -208,6 +208,7 @@ heading5: .asciiz "Ultima V (12-Apr-1988)"
 heading_extras: .asciiz "Extras"
 heading_editors: .asciiz "Party Editors"
 heading_music: .asciiz "Ultima Music"
+heading_import: .asciiz "Import Saved Games"
 
 .macro menu label, heading, items, count, first_row
     .assert count <= MENU_MAX_ROWS, error, "Too many menu rows"
@@ -221,7 +222,7 @@ menu menu1, heading1, items1, 2, 76
 menu menu2, heading2, items2, 3, 76
 menu menu3, heading3, items3, 5, 76
 menu menu5, heading5, items5, 1, 76
-menu extras_menu, heading_extras, extras_items, 2, 76
+menu extras_menu, heading_extras, extras_items, 3, 76
 
 .macro item shortcut, label, height
     .byte shortcut
@@ -260,6 +261,7 @@ items5:
 extras_items:
     item 'P', heading_editors
     item 'M', heading_music
+    item 'I', heading_import
 
 name0: .asciiz "Akalabeth"
 name3: .asciiz "Ultima III: Exodus"

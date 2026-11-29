@@ -19,13 +19,16 @@ music_select = $0C09
 
 .import __CHAIN_LOAD__, __CHAIN_RUN__, __CHAIN_SIZE__
 .import __SPLASH_LOAD__, __SPLASH_RUN__, __SPLASH_SIZE__
-.import __EDITOR_SIZE__
+.import __EDITOR_SIZE__, __IMPORTER_SIZE__
 
 .segment "CODE"
 start:
     cld
     ldx #$FF
     txs
+    lda $BF30               ; ProDOS just loaded ULTIM8.SYSTEM from this unit.
+    and #$F0
+    sta import_boot_unit
     bit $C082               ; Read the monitor ROM.
     jsr setup_video
     lda #<__SPLASH_LOAD__
@@ -39,11 +42,20 @@ start:
     ldx #>__SPLASH_SIZE__
     lda #<__SPLASH_SIZE__
     jsr install_code
+    jsr boot_only
+    bcs @startup
     jsr load_music_player
     jsr hgr_clear
     jsr show_hgr
     jsr splash
     jsr music_start
+    jsr boot_restore
+    bra @check_import
+@startup:
+    jsr mute_music_calls
+    jsr show_hgr
+@check_import:
+    jsr import_boot_check
 main:
     lda #<main_menu
     ldx #>main_menu
@@ -166,6 +178,8 @@ extras:
     cmp #$1B
     jeq main
     stx extras_selection
+    cmp #'I'
+    beq @import
     jsr load_extras
     bcs @unavailable
     lda extras_selection
@@ -174,6 +188,13 @@ extras:
     bra @back
 @music:
     jsr ultima_music
+    bra @back
+@import:
+    jsr music_stop
+    jsr load_importer
+    bcs @unavailable
+    jsr import_menu
+    jsr restart_theme
 @back:
     ldy extras_selection
     bra @choose
@@ -182,40 +203,168 @@ extras:
     ldx #>extras_unavailable
     jsr screen
     jsr key
+    jsr restart_theme
     bra @back
 
 load_extras:
+    lda #<__EDITOR_SIZE__
+    ldx #>__EDITOR_SIZE__
+    sta overlay_size
+    stx overlay_size+1
     lda #<extras_file
     ldx #>extras_file
-    jsr splash_open
+    bra read_boot_file
+load_importer:
+    lda #<__IMPORTER_SIZE__
+    ldx #>__IMPORTER_SIZE__
+    sta overlay_size
+    stx overlay_size+1
+    lda #<importer_file
+    ldx #>importer_file
+
+; Read an overlay or the journal marker into $6000. All path operations
+; refer to the same physical unit that supplied ULTIM8.SYSTEM.
+read_boot_file:
+    sta overlay_path
+    stx overlay_path+1
+    jsr boot_only
     bcs @done
-    lda shr_ref
+    jsr MLI
+    .byte $C8
+    .word overlay_open
+    bcs @restore
+    lda overlay_ref
     sta extras_load+1
+    sta overlay_close+1
+    lda $BF30
+    and #$F0
+    cmp import_boot_unit
+    bne @wrong_disk
     jsr MLI
     .byte $CA
     .word extras_load
+    bra @close
+@wrong_disk:
+    sec
+@close:
     php
-    jsr splash_close
+    jsr MLI
+    .byte $CC
+    .word overlay_close
     plp
-    bcs @done
+    bcs @restore
     lda extras_loaded
-    cmp #<__EDITOR_SIZE__
+    cmp overlay_size
     bne @short
     lda extras_loaded+1
-    cmp #>__EDITOR_SIZE__
+    cmp overlay_size+1
     bne @short
     clc
-@done:
-    rts
+    bra @restore
 @short:
     sec
+@restore:
+    jsr boot_restore
+@done:
     rts
 
+; Test one byte before allowing a game to open saves from a pending import.
+import_boot_check:
+    lda #1
+    sta overlay_size
+    stz overlay_size+1
+    lda #<import_state_file
+    ldx #>import_state_file
+    jsr read_boot_file
+    bcs @retry
+    lda GAME_STAGE
+    beq @done
+    jsr music_stop
+    jsr load_importer
+    bcs @retry
+    lda #<resume_notice
+    ldx #>resume_notice
+    jsr screen
+    jsr import_recover
+    jmp restart_theme
+@retry:
+    lda #<boot_check_error
+    ldx #>boot_check_error
+    jsr screen
+    jsr key
+    bra import_boot_check
+@done:
+    rts
+
+restart_theme:
+    jsr boot_only
+    bcs :+
+    jsr music_start
+    jmp boot_restore
+:
+    rts
+
+; ProDOS 2.4.3 DEVNUM holds the unit, DEVCNT the last list index.
+; Keep the identification bits in DEVLST. A raw READ_BLOCK to the
+; source can still use its unit without entering it as a named volume.
+boot_only:
+    ldx $BF31
+    cpx #14
+    bcs @absent
+    stx saved_device_count
+@find:
+    lda $BF32,x
+    and #$F0
+    cmp import_boot_unit
+    beq @found
+    dex
+    bpl @find
+@absent:
+    lda #$28
+    sec
+    rts
+@found:
+    lda $BF32
+    sta saved_first_device
+    lda $BF32,x
+    sta $BF32
+    stz $BF31
+    lda import_boot_unit
+    sta $BF30
+    clc
+    rts
+boot_restore:
+    php
+    pha
+    lda saved_first_device
+    sta $BF32
+    lda saved_device_count
+    sta $BF31
+    lda import_boot_unit
+    sta $BF30
+    pla
+    plp
+    rts
+
+import_boot_unit: .byte 0
+saved_first_device: .byte 0
+saved_device_count: .byte 0
 extras_selection: .byte 0
+overlay_open: .byte 3
+overlay_path: .word 0, IOBUF
+overlay_ref: .byte 0
+overlay_close: .byte 1, 0
 extras_load: .byte 4, 0
-    .word extras_overlay, __EDITOR_SIZE__
+    .word GAME_STAGE
+overlay_size: .word 0
 extras_loaded: .word 0
 extras_file: .byte 10, "/U8/EXTRAS"
+importer_file: .byte 10, "/U8/IMPORT"
+import_state_file: .byte 16, "/U8/IMPORT.STATE"
+boot_check_error: .byte "Could not check saved games.",13,13
+    .byte "Mount the new Ultim8 boot disk.",13,"Press any key to retry.",0
+resume_notice: .byte "Finishing an interrupted import.",13,13
+    .byte "Keep the boot disk mounted.",0
 extras_unavailable: .byte "Could not load Extras.", 13, "Press any key.", 0
 credits:
     lda #<credits_text
@@ -463,3 +612,9 @@ chain_close_ref:
 extras_overlay:
 .include "editor.inc"
 .include "jukebox.inc"
+
+.segment "IMPORTER"
+.include "import_ui.inc"
+.include "import_volume.inc"
+.include "import_manifest.inc"
+.include "import_copy.inc"
