@@ -83,6 +83,13 @@ def build(args, work):
     def run(*values):
         return execute(args.cadius, *values)
 
+    def assemble_driver(name):
+        obj = work / f"{name}.o"
+        binary = work / f"{name}.bin"
+        execute("ca65", "-o", obj, f"src/{name}.s")
+        execute("ld65", "-t", "none", "-o", binary, obj)
+        return binary.read_bytes()
+
     verify(args.system, SYSTEM_SHA256)
     verify(args.ports, PORTS_SHA256)
     verify(args.u1_program, U1_PROGRAM_SHA256)
@@ -118,7 +125,8 @@ def build(args, work):
     execute("ld65", "-C", "src/u5_transfer.cfg",
             "-o", transfer_reader, work / "u5transfer.o")
     import_ultima5(ROOT / "originals/Ultima 5/Ultima V (12-APR-88)", ultima5,
-                   games / "Ultima.V", work, run, transfer_reader.read_bytes())
+                   games / "Ultima.V", work, run, transfer_reader.read_bytes(),
+                   assemble_driver("u5_driver"))
     run("EXTRACTFOLDER", port_image, "/EIGHTBIT.GAMES/PRODOSHACKGAMES/U/Ultima.III",
         games, "--quiet")
     jukebox = work / "Jukebox"
@@ -225,7 +233,8 @@ def build(args, work):
             execute("ld65", "-t", "none", "--start-addr", "0x0A7F",
                     "-o", sector_reader, work / "u4sector.o")
             ultima4_tracks = import_ultima4(ROOT / "originals/Ultima 4/Ultima IV",
-                                           game, sector_reader.read_bytes())
+                                           game, sector_reader.read_bytes(),
+                                           assemble_driver("u4_driver"))
         if not list(game.glob(loader + "#FF*")):
             raise ValueError(f"Missing {loader} in {folder}")
         run("CREATEFOLDER", image, volume + folder, "--quiet")

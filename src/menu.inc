@@ -198,7 +198,7 @@ menu_count: .byte 0
 menu_first_row: .byte 0
 
 main_controls: .asciiz "Arrows Move   Return Select"
-main_version: .asciiz "v1.0.2"
+main_version: .asciiz "v1.0.3"
 sub_controls: .asciiz "Arrows Move   Return Select   Esc Back"
 blank_heading: .byte 0
 heading1: .byte "Ultima I:", 13, "The First Age of Darkness", 0

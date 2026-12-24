@@ -4,9 +4,9 @@ One bootable ProDOS HDV for the 8-bit Apple II Ultima games. Use an enhanced
 Apple //e with at least 128 KB of RAM and a writable ProDOS block device.
 The launcher also supports the Apple IIgs.
 
-## Download version 1.0.2
+## Download version 1.0.3
 
-[Download the ZIP](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.2/U8Ultima-1.0.2.zip) · [Download the HDV](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.2/U8Ultima-1.0.2.hdv) · [Release notes and SHA-256 checksums](https://github.com/hasseily/ultim8-ultimas/releases/tag/1.0.2)
+[Download the ZIP](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.3/U8Ultima-1.0.3.zip) · [Download the HDV](https://github.com/hasseily/ultim8-ultimas/releases/download/1.0.3/U8Ultima-1.0.3.hdv) · [Release notes and SHA-256 checksums](https://github.com/hasseily/ultim8-ultimas/releases/tag/1.0.3)
 
 The ZIP contains the same bootable HDV as the direct download. Extract it
 before use. If you have saved games on an older Ultim8 HDV, keep that
@@ -22,6 +22,11 @@ open games or editions directly. Press X for Extras, C for Credits, or
 Esc to return from an edition menu.
 To return from a game, reboot from the HDV. Keep the ProDOS volume name
 `U8` because Ultima II Trilogy uses it to select its data directories.
+
+You can also start `/U8/ULTIM8.SYSTEM` from another ProDOS disk. Ultima IV
+and V support remapped SmartPort drives under ProDOS 8 v2.0.3 and v2.4.3.
+If either game reports **Use drive 1**, move the HDV to the first SmartPort
+drive and boot from it.
 
 Appletini on the //e uses 320×400 interlaced Brooks SHR when its slot-7
 LINTXT interface is available. Apple IIgs, VidHD, and Appletini without
@@ -60,9 +65,9 @@ writes its player save in the game's HDV directory.
 Each Ultimore scenario shows its name at the Ultima III opening prompt and
 in the options menu. Select **Journey onward** to play the selected scenario.
 
-In Ultima IV, **Journey Onward** resumes Sir Rambo and his companions. The
-bundled party starts at (136, 158) in versions 1.0.1 and 1.0.2, the position
-on the supplied Britannia disk. In 1.0 it starts at (145, 145). Choose
+In Ultima IV, **Journey Onward** resumes Sir Rambo and his companions. Since
+version 1.0.1 the bundled party starts at (136, 158), the position on the
+supplied Britannia disk. In 1.0 it starts at (145, 145). Choose
 **Initiate new game** to replace the bundled party with your own.
 
 In Ultima V, **Create New Character** sets up a new
@@ -86,9 +91,9 @@ Akalabeth has no character save.
 
 ## Import saved games
 
-Version 1.0.2 can import saves from a 1.0 or 1.0.1 Ultim8 disk. Choose one
-edition or import all 12, including the four Ultimore scenarios. Akalabeth
-has no disk save.
+Version 1.0.3 can import saves from a 1.0, 1.0.1, or 1.0.2 Ultim8 disk.
+Choose one edition or import all 12, including the four Ultimore scenarios.
+Akalabeth has no disk save.
 
 1. Boot the new, writable Ultim8 Ultimas HDV. Mount the older Ultim8 HDV
    in a second SmartPort drive. For example, use slot 7, drive 1 for the
@@ -172,6 +177,25 @@ Use `--output` to build another copy. The builder requires `--replace`
 before it overwrites an existing image and the saves in it.
 
 ## Verification
+
+GSSquared reproduced the 1.0.2 Ultima V crash at `00/109B` on an Apple IIgs with
+ProDOS 8 v2.0.3 on SmartPort unit 1 and U8 on unit 4. Both Ultima IV and V
+mistook the ProDOS remapper for a slot ROM. Version 1.0.3 resolves the
+physical unit and firmware entry before either game takes over disk I/O.
+The other games and Extras continue to use ProDOS.
+
+All 13 game selections and all three Extras loaded from unit 4 in GSSquared.
+Ultima IV resumed Sir Rambo and Ultima V reached its menu on IIgs units
+1 through 4 and enhanced //e units 1 and 4. Both games also passed unit 4
+tests with ProDOS 8 v2.4.3. On unit 4, Ultima V saved a character transferred
+from IV and **Journey Onward** reloaded the new roster after a cold boot.
+A separate py65 test ran both loaders against the Appletini SmartPort ROM
+with simulated disk reads, writes, and errors.
+Physical testing of 1.0.3 on Appletini ONE+ is pending.
+
+On an enhanced //e in GSSquared, 1.0.3 imported all 290 saves from a
+1.0.2 test disk with changes in every save file. The source disk checksum
+and all 1,054 other files on the destination stayed the same.
 
 In GSSquared on an enhanced //e, a 1.0.2 boot disk imported one edition
 and all 12 editions from a second `U8` volume. The all-editions test changed

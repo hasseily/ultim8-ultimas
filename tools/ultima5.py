@@ -26,6 +26,7 @@ DOS_PATCH_SPANS = (
 )
 APR_DOS_SHA = "221e5db5a95547193f06aea363c55960d02f1e43311a6c6e367ebcaeed0268ae"
 HD_DOS_SHA = "8a2ad8f8fe258fdfcf2eb63123a2bc28888373b3b803df8809f063dc2e38a170"
+HD_LOADER_SHA = "cf24962c659647bf02ac92095e219b43217ae53e6d407b3bb8c4ba3cafe10a4d"
 APR_TRANSFER_SHA = "d1ee4126fae31ed2222017edf62255d695533bf7cdd36dfc2648398949541a21"
 
 
@@ -40,6 +41,22 @@ def patch_dos(april, reference):
     return patched
 
 
+def patch_loader(original: bytes, driver: bytes) -> bytes:
+    """Install the driver selection code without growing U5 past one block."""
+    hook = 0x08DC - 0x08C4
+    if (sha256(original).hexdigest() != HD_LOADER_SHA
+            or not hook < len(driver) <= hook + 0x0A00 - 0x0920):
+        raise ValueError("Unexpected Ultima V loader or driver length")
+    data = bytearray(original)
+    # Move the directory buffer from $0920 to $0A20. Adjust the entry
+    # pointer, end test, next-block link and MLI READ_BLOCK parameter.
+    for offset in (0x2A, 0x4D, 0x52, 0x55, 0xF7):
+        data[offset] += 1
+    data[0xC4:0xDC] = driver[:hook]
+    data[0x120:] = driver[hook:]
+    return bytes(data)
+
+
 def patch_transfer(path: Path, reader: bytes) -> None:
     data = bytearray(path.read_bytes())
     if sha256(data).hexdigest() != APR_TRANSFER_SHA or not 0 < len(reader) <= 0x83CF - 0x8188:
@@ -51,7 +68,7 @@ def patch_transfer(path: Path, reader: bytes) -> None:
 
 
 def import_ultima5(source: Path, target: Path, reference: Path, work: Path, run,
-                   transfer_reader: bytes):
+                   transfer_reader: bytes, driver: bytes):
     target.mkdir()
     for side, label, volume, track_file, track_count in SIDES:
         filename = f"Ultima V v12-APR-88 (4am crack) disk {side} - {label}.dsk"
@@ -67,8 +84,10 @@ def import_ultima5(source: Path, target: Path, reference: Path, work: Path, run,
             # of the physical disk. The port assigns it a virtual track range.
             (folder / f"{track_file}#000000").write_bytes(disk[-track_count * 4096:])
 
-    for loader in ("LOADER.SYSTEM#FF0000", "U5#060800"):
-        copyfile(reference / loader, target / loader)
+    system = "LOADER.SYSTEM#FF0000"
+    copyfile(reference / system, target / system)
+    loader = "U5#060800"
+    (target / loader).write_bytes(patch_loader((reference / loader).read_bytes(), driver))
     dinkey = Path("ULTIMA5/DINKEYDOS#FF2000")
     dest = target / dinkey
     dest.write_bytes(patch_dos(dest.read_bytes(), (reference / dinkey).read_bytes()))

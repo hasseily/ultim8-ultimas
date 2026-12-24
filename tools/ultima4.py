@@ -1,10 +1,12 @@
 """Import the supplied Ultima IV disks into qkumba's ProDOS layout."""
 
+from hashlib import sha256
 from pathlib import Path
 
 from disks import BLOCK_SIZE, dos_catalog, find_entry, read_disk
 TRACK_EOF = 0xFFFF
 ALLOCATION_MARKER = b"\xA5"
+HD_LOADER_SHA = "7c63f47bc0ef63505c88a0e013a9371a5d17a06941842d2d9db0fea4c887ee5d"
 
 SIDES = {
     "A": ("Program", "BOOT"),
@@ -24,7 +26,20 @@ PORT_FILES = {
 }
 
 
-def import_ultima4(source: Path, target: Path, sector_reader: bytes) -> dict[str, bytes]:
+def patch_loader(original: bytes, driver: bytes) -> bytes:
+    """Keep the four relocation sources and the directory buffer in place."""
+    hook = 0x08A2 - 0x088E
+    if (sha256(original).hexdigest() != HD_LOADER_SHA
+            or not hook < len(driver) <= hook + 0x1000 - 0x0DD0):
+        raise ValueError("Unexpected Ultima IV loader or driver length")
+    data = bytearray(original)
+    data[0x8E:0xA2] = driver[:hook]
+    return bytes(data).ljust(0x0DD0 - 0x0800, b"\0") + driver[hook:]
+
+
+def import_ultima4(source: Path, target: Path, sector_reader: bytes, driver: bytes) -> dict[str, bytes]:
+    loader = target / "U4#060800"
+    loader.write_bytes(patch_loader(loader.read_bytes(), driver))
     tracks = {}
     for side, (label, folder) in SIDES.items():
         image = read_disk(source / f"Ultima IV (4am crack) side {side} - {label}.dsk")
